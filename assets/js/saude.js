@@ -44,8 +44,9 @@ async function iniciar() {
 // ------------------------------------------------------------------ cifra
 const deBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
+// espaços no começo e no fim não contam (o celular às vezes põe um depois da palavra), como no script que cifra
 async function chaveDaSenha(senha) {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha.trim().normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
     { name: "PBKDF2", hash: "SHA-256", salt: deBase64(PACOTE.sal), iterations: PACOTE.iteracoes },
     base,
@@ -117,7 +118,7 @@ function pedirSenha() {
   };
   form.onsubmit = async (ev) => {
     ev.preventDefault();
-    if (!campo.value) {
+    if (!campo.value.trim()) {
       erro.textContent = t("Digite a senha.");
       erro.hidden = false;
       campo.focus();
@@ -194,7 +195,8 @@ function mostrar(dados) {
     const m = mediaRecente(sono, 7);
     faixa.push([t("Sono"), horas(m.valor), m.n > 1 ? t("média das últimas 7 noites") : ""]);
   }
-  if (sup.length) faixa.push([t("Suplementos"), num(sup.length), ""]);
+  // só com os suplementos, a faixa repetiria a seção logo abaixo: ela aparece quando houver alguma medida
+  if (sup.length && faixa.length) faixa.push([t("Suplementos"), num(sup.length), ""]);
 
   const secoes = [];
   if (sup.length) secoes.push(secao("suplementos", t("Suplementos"), `<ul class="suplementos">${sup.map(cartaoSuplemento).join("")}</ul>`));

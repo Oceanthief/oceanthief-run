@@ -46,7 +46,8 @@ function sair(msg) {
   process.exit(1);
 }
 
-const senha = (process.env.SAUDE_SENHA || lerEnv().SAUDE_SENHA || "").normalize("NFC");
+// espaços no começo e no fim não contam ("SAUDE_SENHA= frase" vale "frase"); a página faz o mesmo
+const senha = (process.env.SAUDE_SENHA || lerEnv().SAUDE_SENHA || "").trim().normalize("NFC");
 if (!senha) sair("Falta a senha: escreva uma linha SAUDE_SENHA=sua frase no arquivo .env.");
 if ([...senha].length < 12) sair("A senha precisa de pelo menos 12 caracteres. O arquivo cifrado é público: senha curta dá para adivinhar. Use uma frase de 4 palavras ou mais.");
 if (!existsSync(entrada)) sair(`Não achei ${entrada}.`);
