@@ -2266,6 +2266,11 @@ a.mais {
   color: var(--texto-2);
 }
 
+/* o link ocupa 26 px de altura, para o dedo */
+.cartao-previsao a {
+  padding: 0.15rem 0;
+}
+
 .cartao-previsao .comparacao {
   margin-top: auto;
   padding-top: 0.5rem;
