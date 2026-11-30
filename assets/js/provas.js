@@ -2,6 +2,7 @@
 import {
   $, aoMudarUnidade, carregarTudo, dataCurta, dataLonga, dist, esc, iniciarDicas, linkTreino, montarRodape,
   MESES_CURTOS, montarTopo, nomeSite, nomeTopo, num, pace, periodoPrevisto, plural, relogio, semAcento, t, tr,
+  edicoesDaProva, paceSeg, rotuloDist,
 } from "./comum.js";
 
 let S, P, PL, A;
@@ -15,7 +16,7 @@ async function iniciar() {
   }
   A = S.atividades;
   document.title = t("Provas: {nome}", { nome: nomeSite(S, P) });
-  montarTopo({ nome: nomeTopo(S, P), pagina: "provas", plano: PL?.semanas?.length > 0 });
+  montarTopo({ nome: nomeTopo(S, P), pagina: "provas", plano: PL?.semanas?.length > 0, saude: !!P.saude });
   montarRodape(S, P);
   desenhar();
   aoMudarUnidade(desenhar);
@@ -101,17 +102,28 @@ function provasProximas() {
     .sort((x, y) => x.data - y.data);
 }
 
-// a comparação com a edição anterior da mesma prova ([texto, classe])
+// a comparação com a edição anterior da mesma prova ([texto, classe]): pelo tempo quando o percurso
+// mediu o mesmo (até 1% de diferença); pelo ritmo quando mudou um pouco, para os metros a mais ou a
+// menos não entrarem na conta; percurso muito diferente (5% ou mais) não se compara
 function notaEdicao(p) {
   const ant = p.edicoes?.at(-1);
   if (!ant) return ["", ""];
   const ano = ant.data.getFullYear();
-  if (p.tempo && ant.tempo && p.m && ant.m && Math.abs(p.m - ant.m) / ant.m < 0.05) {
+  const difDist = p.m && ant.m ? Math.abs(p.m - ant.m) / ant.m : 1;
+  if (p.tempo && ant.tempo && difDist < 0.01) {
     const dif = p.tempo - ant.tempo;
     if (Math.abs(dif) < 1) return [t("Mesmo tempo de {ano}", { ano }), ""];
     return dif < 0
       ? [t("{d} mais rápido que em {ano}", { d: relogio(-dif), ano }), "melhor"]
       : [t("{d} mais lento que em {ano}", { d: relogio(dif), ano }), ""];
+  }
+  if (p.tempo && ant.tempo && difDist < 0.05) {
+    const dif = Math.round(paceSeg(p.m, p.tempo) - paceSeg(ant.m, ant.tempo));
+    const d = Math.abs(dif) < 60 ? `${Math.abs(dif)} s/${rotuloDist()}` : `${relogio(Math.abs(dif))}/${rotuloDist()}`;
+    if (dif === 0) return [t("Mesmo ritmo de {ano}", { ano }), ""];
+    return dif < 0
+      ? [t("{d} mais rápido que em {ano}", { d, ano }), "melhor"]
+      : [t("{d} mais lento que em {ano}", { d, ano }), ""];
   }
   return [t("Também correu em {anos}", { anos: p.edicoes.map((e) => e.data.getFullYear()).join(", ") }), ""];
 }
@@ -135,7 +147,9 @@ function linhaFeita(p) {
 
 function linhaProxima(p) {
   const quando = p.prev ? p.prev.texto : dataLonga(p.data);
-  const distancia = p.distancia_km ? dist(p.distancia_km * 1000, p.distancia_km % 1 ? 1 : 0) : "";
+  // sem distância no perfil, vale a da última edição (como na página inicial)
+  const ultimaVez = edicoesDaProva(p, A).at(-1);
+  const distancia = p.distancia_km ? dist(p.distancia_km * 1000, p.distancia_km % 1 ? 1 : 0) : ultimaVez ? `≈ ${dist(ultimaVez.m, 1)}` : "";
   const meta = tr(p.meta);
   return `<tr class="proxima">
     <td class="pa-data">${esc(quando)}</td>

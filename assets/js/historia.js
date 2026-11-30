@@ -11,7 +11,7 @@ try {
     buscarJSON("data/evolucao.json", true),
   ]);
   document.title = t("Cada quilômetro, um ponto: {nome}", { nome: nomeSite(site, perfil) });
-  montarTopo({ nome: nomeTopo(site, perfil), pagina: "pontos", plano: plano?.semanas?.length > 0 });
+  montarTopo({ nome: nomeTopo(site, perfil), pagina: "pontos", plano: plano?.semanas?.length > 0, saude: !!perfil?.saude });
   montarRodape(site, perfil);
   raiz.innerHTML = `
     <header class="pagina-cabeca"><h1>${esc(t("Cada quilômetro, um ponto"))}</h1></header>

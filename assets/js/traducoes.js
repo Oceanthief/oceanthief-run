@@ -901,6 +901,63 @@ const FRASES = {
   "Retrato": ["Portrait", "Retrato"],
   "Duelo": ["Head to head", "Duelo"],
   "Curva acumulada": ["Cumulative curve", "Curva acumulada"],
+
+  // ---------------------------------------------------------------- auditoria de 30/11/2026
+  "O tempo de cada trecho conta as paradas, como no Strava. Por isso pode ser maior que o tempo em movimento.": [
+    "Each segment's time includes stops, as on Strava, so it can be longer than the moving time.",
+    "El tiempo de cada tramo incluye las paradas, como en Strava. Por eso puede ser mayor que el tiempo en movimiento.",
+  ],
+  "Mesmo ritmo de {ano}": ["Same pace as in {ano}", "Mismo ritmo que en {ano}"],
+  "Saúde": ["Health", "Salud"],
+
+  // ---------------------------------------------------------------- página Saúde
+  "Carregando...": ["Loading...", "Cargando..."],
+  "Saúde: {nome}": ["Health: {nome}", "Salud: {nome}"],
+  "Esta página ainda está sendo preparada.": ["This page is still being prepared.", "Esta página todavía se está preparando."],
+  "Este navegador não consegue abrir dados cifrados. Tente outro navegador atualizado.": [
+    "This browser can't open encrypted data. Try another, up-to-date browser.",
+    "Este navegador no puede abrir datos cifrados. Prueba con otro navegador actualizado.",
+  ],
+  "Esta página é fechada. Os dados ficam cifrados e só abrem com a senha.": [
+    "This page is private. The data is encrypted and only opens with the password.",
+    "Esta página es privada. Los datos están cifrados y solo se abren con la contraseña.",
+  ],
+  "Senha": ["Password", "Contraseña"],
+  "Mostrar": ["Show", "Mostrar"],
+  "Esconder": ["Hide", "Ocultar"],
+  "Lembrar neste aparelho": ["Remember on this device", "Recordar en este dispositivo"],
+  "Abrir": ["Open", "Abrir"],
+  "Abrindo...": ["Opening...", "Abriendo..."],
+  "Digite a senha.": ["Type the password.", "Escribe la contraseña."],
+  "Senha errada. Confira e tente de novo.": ["Wrong password. Check it and try again.", "Contraseña incorrecta. Revísala e inténtalo de nuevo."],
+  "Peso": ["Weight", "Peso"],
+  "{v} desde {mes}": ["{v} since {mes}", "{v} desde {mes}"],
+  "FC de repouso": ["Resting HR", "FC en reposo"],
+  "média dos últimos 7 dias": ["average of the last 7 days", "promedio de los últimos 7 días"],
+  "Sono": ["Sleep", "Sueño"],
+  "média das últimas 7 noites": ["average of the last 7 nights", "promedio de las últimas 7 noches"],
+  "Suplementos": ["Supplements", "Suplementos"],
+  "Só um registro até agora.": ["Only one entry so far.", "Solo un registro hasta ahora."],
+  "Horas dormidas por noite. A linha tracejada é a média do período.": [
+    "Hours slept each night. The dashed line is the period's average.",
+    "Horas dormidas por noche. La línea discontinua es el promedio del período.",
+  ],
+  "Batimentos por minuto em repouso, medidos pelo relógio. Cair com o tempo costuma ser sinal de fôlego melhor.": [
+    "Beats per minute at rest, measured by the watch. A drop over time usually means better fitness.",
+    "Latidos por minuto en reposo, medidos por el reloj. Bajar con el tiempo suele ser señal de mejor forma.",
+  ],
+  "Exames": ["Lab tests", "Análisis"],
+  "Atualizado em {data}": ["Updated on {data}", "Actualizado el {data}"],
+  "Ainda não há nada aqui.": ["Nothing here yet.", "Todavía no hay nada aquí."],
+  "Para quê": ["What for", "Para qué"],
+  "Desde": ["Since", "Desde"],
+  "Abaixo da referência": ["Below the reference range", "Por debajo de la referencia"],
+  "Acima da referência": ["Above the reference range", "Por encima de la referencia"],
+  "Dentro da referência": ["Within the reference range", "Dentro de la referencia"],
+  "Exame": ["Test", "Análisis"],
+  "Resultado": ["Result", "Resultado"],
+  "Referência": ["Reference", "Referencia"],
+  "{titulo}: de {a} a {b}, {n} registros": ["{titulo}: {a} to {b}, {n} entries", "{titulo}: del {a} al {b}, {n} registros"],
 };
 
 const separar = (i) => Object.fromEntries(Object.entries(FRASES).map(([pt, versoes]) => [pt, versoes[i]]));

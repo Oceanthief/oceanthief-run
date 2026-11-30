@@ -121,11 +121,18 @@ const avaliar = async (expressao) => {
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "erro na página");
   return r.result?.result?.value;
 };
-function encerrar(codigo) {
+// Apaga o perfil temporário do Chrome só depois que ele fecha: com o Chrome aberto, os arquivos ficam
+// presos e a pasta (uns 80 MB) sobrava no TEMP a cada vídeo.
+async function encerrar(codigo) {
   try { ws.close(); } catch {}
-  chrome.kill();
   servidor.close();
-  try { rmSync(perfil, { recursive: true, force: true }); } catch {}
+  await new Promise((r) => {
+    chrome.once("exit", r);
+    chrome.kill();
+    setTimeout(r, 5000);
+  });
+  await espera(800);
+  try { rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch {}
   process.exit(codigo);
 }
 
@@ -143,7 +150,7 @@ for (let i = 0; i < 120 && !estado; i++) {
 }
 if (estado !== "1") {
   console.error("A página do vídeo não ficou pronta.", erros.join("\n"));
-  encerrar(1);
+  await encerrar(1);
 }
 const quadros = await avaliar("window.video.quadros");
 const qps = await avaliar("window.video.qps");
@@ -174,4 +181,4 @@ ffmpeg.stdin.end();
 const codigo = await fim;
 if (erros.length) console.error("Erros na página:\n" + erros.join("\n"));
 console.log(codigo === 0 ? `Pronto: ${saida}` : `O ffmpeg falhou (código ${codigo}).`);
-encerrar(codigo === 0 && !erros.length ? 0 : 1);
+await encerrar(codigo === 0 && !erros.length ? 0 : 1);

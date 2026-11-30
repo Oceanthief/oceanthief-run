@@ -2,16 +2,20 @@
 
 Site pessoal com os treinos do Strava: recordes, treinos recentes, gráficos, calendário de constância, clima, mapa das rotas, equipamento e o plano para a próxima prova. Atualiza sozinho a cada treino registrado (com o aviso do Strava ligado) e, de qualquer forma, três vezes por dia.
 
-São seis páginas:
+São estas as páginas:
 
-- `index.html`: a página principal;
+- `index.html`: a página principal (no celular, as listas compridas mostram as primeiras e um botão "Mostrar mais");
 - `provas.html`: todas as provas, ano a ano, com as próximas no topo e a comparação com a edição anterior da mesma prova;
 - `evolucao.html`: a evolução das marcas (cada recorde novo, por distância), a previsão para a prova principal, ritmo, frequência cardíaca, distância por batimento e cadência mês a mês, e o resumo de cada ano;
 - `pontos.html` ("O ano em pontos"): a história "cada quilômetro, um ponto", que anda com a rolagem. Os mesmos pontos, um por km corrido no ano, mudam de lugar em 7 capítulos: rotas, montes perto de onde foram corridos, a meta do ano (com a projeção até 31/12), as semanas (constância), os horários, o ritmo de cada km e, no ano corrente, a previsão para a prova principal numa corrida de 42 pontos contra a meta. A previsão usa a mesma conta da página Evolução (`assets/js/previsao.js`);
-- `atividade.html?id=...`: cada treino, com mapa, altimetria, ritmo e frequência cardíaca ao longo do percurso, parciais e melhores trechos;
-- `plano.html`: o plano de treino, com contagem regressiva e o que já foi corrido.
+- `atividade.html?id=...`: cada treino, com mapa, altimetria, ritmo e frequência cardíaca ao longo do percurso, parciais e melhores trechos. No site publicado, cada treino também tem o seu endereço, `t/<id>.html` (veja "Prévia do link de cada treino");
+- `plano.html`: o plano de treino, com contagem regressiva e o que já foi corrido;
+- `saude.html`: suplementos, peso, sono, FC de repouso e exames, fechados por senha (veja "Página Saúde");
+- `404.html`: a página de endereço que não existe, nos três idiomas.
 
-O cabeçalho mostra as páginas; as seções da página principal ficam no botão "Seções" (no celular, tudo fica no botão "Menu"). O Plano só aparece com o plano publicado.
+O cabeçalho mostra as páginas; as seções da página principal ficam no botão "Seções" (no celular, tudo fica no botão "Menu"). O Plano só aparece com o plano publicado, e a Saúde com `"saude": true` no `perfil.json`.
+
+Os nomes que o Strava dá sozinho ("Morning Run", "Caminhada matinal") aparecem no idioma de quem visita (`nomeTreino` em `assets/js/comum.js`); os nomes escritos à mão ficam como estão.
 
 Tudo é HTML, CSS e JavaScript puros, sem `npm` e sem etapa de build. Os dados vêm de um script em Python que usa só a biblioteca padrão.
 
@@ -28,7 +32,8 @@ Strava ──► scripts/sync_strava.py ──► data/site.json, data/rotas.jso
 | `config/plano.json` | o plano de treino | sim |
 | `data/site.json`, `data/rotas.json`, `data/evolucao.json`, `data/pontos.json`, `data/atividades/` | o que o site lê (gerado). `pontos.json` tem um ponto por km de cada ano, com o lugar na rota e o ritmo daquele km | sim |
 | `data/cache/` | detalhes, séries (altimetria, ritmo e FC), clima e cidades já baixados, sem coordenadas exatas | sim |
-| `data/local/` | lista completa com as rotas sem corte | **não** |
+| `data/local/` | lista completa com as rotas sem corte, e `saude.json`, o original da página Saúde | **não** |
+| `data/saude.json` | os dados da página Saúde, cifrados | sim |
 | `.env` | suas chaves do Strava | **não** |
 
 ## Primeira vez
@@ -110,6 +115,7 @@ Para conferir ou desligar: `python scripts/strava_webhook.py ver` e `python scri
 | `meta_anual_km` | a meta de quilômetros do ano no esporte principal: um número (`2000`) ou um por ano (`{"2026": 1800, "2027": 2200}`). Vazio, a comparação usa o total do ano anterior |
 | `ficha` | linhas a mais na ficha ao lado do "Sobre", cada uma com `rotulo` e `valor` (por exemplo `{"rotulo": "Clube", "valor": "Oceanthief RC"}`). As linhas de sempre (desde quando está no Strava, cidade, melhores tempos e provas) vêm sozinhas |
 | `goatcounter` | o código da sua conta no [GoatCounter](https://www.goatcounter.com) (o que vem antes de `.goatcounter.com`). Liga o contador de visitas, que aparece no rodapé. Vazio, nada é contado |
+| `saude` | `true` põe a página Saúde no menu. Ela só vai ao ar quando existe `data/saude.json` |
 | `secoes` | para trocar o título de uma seção, como `{"recordes": "Meus tempos"}` (em português, traduzido pelo dicionário, ou `{"pt": "...", "en": "...", "es": "..."}`). Com `["Título", "frase"]`, a frase aparece embaixo do título |
 | `links` | Instagram e perfil do Strava (o botão "Follow me on Strava" leva a ele) |
 | `feito_por` | uma assinatura "Made by: ..." acima do botão do Strava; vazio, não aparece |
@@ -126,6 +132,8 @@ Depois de mudar a privacidade ou `nao_sao_provas`, rode `python scripts/sync_str
 **`config/plano.json`**: a prova (`nome`, `data`, `cidade`, `link`, `meta`, `meta_pace`; os dois últimos podem ficar de fora), os nomes das fases e as semanas. Com `"rascunho": true`, as semanas ficam escondidas: a página do plano avisa que ele está sendo montado, e a contagem regressiva continua na abertura. Cada semana tem `inicio` (sempre uma segunda-feira), `fase`, `km`, `foco` e `treinos`. Em cada treino, `dia` vai de 0 (segunda) a 6 (domingo) e `chave: true` marca o treino importante da semana.
 
 **Cores:** ficam no começo de `assets/css/site.css`, em `--destaque` (tema escuro e tema claro).
+
+**Prévia do link de cada treino:** o WhatsApp não roda JavaScript, então a prévia de um link sai das etiquetas do HTML. No workflow, `scripts/previas.py` cria `t/<id>.html` para cada treino: uma cópia da `atividade.html` com o nome, a distância, o tempo, o ritmo, o dia e a cidade nas etiquetas, e `<base href="../">` para os arquivos continuarem vindo da raiz. As páginas publicadas ganham `<meta name="previas">`, e aí os links do site passam a apontar para `t/<id>.html` (no computador, sem esse passo, continuam `atividade.html?id=...`, que também segue funcionando no site).
 
 **Ícones e prévia de link:** `assets/img/compartilhar.jpg` (1200 × 630) é a imagem que aparece quando o link é colado no WhatsApp, Instagram ou X. `assets/img/icone-180.png`, `icone-192.png` e `icone-512.png` são o ícone de quem salva o site na tela inicial do celular, descritos em `assets/site.webmanifest`. `icone-strava.png` é o mesmo desenho para o app em https://www.strava.com/settings/api.
 
@@ -183,6 +191,32 @@ Na página inicial, o botão "Compartilhar resumo" (ao lado das abas da Constân
 - Os dias antes do primeiro treino no Strava não contam, nem como descanso.
 - As imagens não levam o nome do site nem o endereço.
 - Escolhe-se o período, o esporte (corrida, caminhada ou tudo), a cor, a grade, o fundo (café ou transparente) e a foto do retrato (a do site, ou uma escolhida na hora, que não sai do navegador). Duelo e curva só aparecem quando existe período anterior.
+
+## Página Saúde
+
+`saude.html` mostra suplementos, peso, sono, FC de repouso e exames, só para quem tem a senha. O site e o repositório são públicos, então a senha não é uma tela na frente dos dados: os dados ficam cifrados (AES-256-GCM, com a chave tirada da senha por PBKDF2-SHA256, 600 mil rodadas) e só viram texto no navegador de quem digita a senha certa.
+
+1. Escreva a senha no `.env`, numa linha `SAUDE_SENHA=uma frase de quatro palavras ou mais` (pelo menos 12 caracteres; o arquivo cifrado é público, então senha curta dá para adivinhar).
+2. Ponha os dados em `data/local/saude.json` (essa pasta nunca vai para o GitHub).
+3. Rode `node scripts/cifrar_saude.mjs`. Ele escreve `data/saude.json`, que é o que vai para o site.
+4. Para pôr a página no menu, `"saude": true` no `perfil.json`.
+
+Formato de `data/local/saude.json` (todas as listas podem ficar vazias; textos aceitam `{"pt", "en", "es"}`):
+
+```json
+{
+  "atualizado": "2026-11-30",
+  "suplementos": [{ "nome": "Creatina", "dose": "5 g", "quando": "no café da manhã", "para": "força", "desde": "2026-03", "obs": "" }],
+  "peso": [{ "data": "2026-11-29", "kg": 70.4 }],
+  "sono": [{ "data": "2026-11-29", "horas": 7.3 }],
+  "fc_repouso": [{ "data": "2026-11-29", "bpm": 49 }],
+  "exames": [{ "data": "2026-10-14", "lab": "Laboratório", "nome": "Ferritina", "valor": 62, "unidade": "ng/mL", "min": 30, "max": 400, "obs": "" }]
+}
+```
+
+- **Lembrar neste aparelho** guarda a chave (nunca a senha) no navegador, num formato que nem o próprio site consegue exportar. "Fechar" apaga.
+- O sal fica o mesmo entre uma atualização e outra, para ninguém precisar digitar de novo só porque os dados mudaram. Ao trocar a senha, rode `node scripts/cifrar_saude.mjs --novo-sal`.
+- A mesma senha vale para todo mundo: não dá para tirar o acesso de uma pessoa só. As versões antigas de `data/saude.json` continuam no histórico do GitHub e abrem com a senha que valia na época.
 
 ## Ver com dados de mentira
 

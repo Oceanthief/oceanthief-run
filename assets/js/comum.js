@@ -98,6 +98,48 @@ export const CONDICOES = [
 export const nomeCondicao = (c) => (c == null ? "" : CONDICOES.find(([, f]) => f(c))?.[0] || "");
 
 export const nomeTipo = (tipo) => NOMES_TIPO[tipo] || tipo.replace(/([a-z])([A-Z])/g, "$1 $2");
+
+// Os nomes que o Strava dá sozinho ("Morning Run", "Caminhada matinal") saem no idioma da conta, e a conta
+// mudou de língua no meio do caminho. Aqui eles aparecem no idioma de quem visita. Nome escrito à mão fica
+// como está; um emoji no fim ("Morning Run 🐢") não conta como nome escrito.
+const ESPORTES_AUTO = {
+  run: { en: "Run", pt: ["Corrida", "f"], es: ["Carrera", "f"] },
+  walk: { en: "Walk", pt: ["Caminhada", "f"], es: ["Caminata", "f"] },
+  forca: { en: "Weight Training", pt: ["Musculação", "f"], es: ["Entrenamiento de fuerza", "m"] },
+  treino: { en: "Workout", pt: ["Treino", "m"], es: ["Entrenamiento", "m"] },
+  swim: { en: "Swim", pt: ["Natação", "f"], es: ["Natación", "f"] },
+  futebol: { en: "Football (Soccer)", pt: ["Futebol", "m"], es: ["Fútbol", "m"] },
+  ride: { en: "Ride", pt: ["Pedal", "m"], es: ["Salida en bici", "f"] },
+  hike: { en: "Hike", pt: ["Trilha", "f"], es: ["Excursión", "f"] },
+};
+const PERIODOS_AUTO = {
+  manha: { en: "Morning", pt: { f: "matinal", m: "matinal" }, es: { f: "matutina", m: "matutino" } },
+  almoco: { en: "Lunch", pt: "na hora do almoço", es: "al mediodía" },
+  tarde: { en: "Afternoon", pt: { f: "vespertina", m: "vespertino" }, es: "por la tarde" },
+  fim: { en: "Evening", pt: "ao entardecer", es: "al atardecer" },
+  noite: { en: "Night", pt: { f: "noturna", m: "noturno" }, es: { f: "nocturna", m: "nocturno" } },
+};
+const EN_ESPORTE = { "Run": "run", "Walk": "walk", "Weight Training": "forca", "Workout": "treino", "Swim": "swim", "Football (Soccer)": "futebol", "Soccer": "futebol", "Ride": "ride", "Hike": "hike" };
+const EN_PERIODO = { Morning: "manha", Lunch: "almoco", Afternoon: "tarde", Evening: "fim", Night: "noite" };
+const PT_ESPORTE = { "corrida": "run", "caminhada": "walk", "musculação": "forca", "treino de musculação": "forca", "treino": "treino", "natação": "swim", "futebol": "futebol", "pedal": "ride", "trilha": "hike" };
+const PT_PERIODO = { "matinal": "manha", "na hora do almoço": "almoco", "vespertina": "tarde", "vespertino": "tarde", "ao entardecer": "fim", "noturna": "noite", "noturno": "noite" };
+const RE_AUTO_EN = new RegExp(`^(${Object.keys(EN_PERIODO).join("|")}) (${Object.keys(EN_ESPORTE).map((s) => s.replace(/[()]/g, "\\$&")).join("|")})(\\s+[^\\p{L}\\p{N}]*)?$`, "u");
+const RE_AUTO_PT = new RegExp(`^(${Object.keys(PT_ESPORTE).sort((a, b) => b.length - a.length).join("|")}) (${Object.keys(PT_PERIODO).join("|")})(\\s+[^\\p{L}\\p{N}]*)?$`, "iu");
+
+export function nomeTreino(nome) {
+  const texto = String(nome ?? "");
+  let esporte, periodo, resto;
+  let m = RE_AUTO_EN.exec(texto);
+  if (m) [esporte, periodo, resto] = [EN_ESPORTE[m[2]], EN_PERIODO[m[1]], m[3]];
+  else if ((m = RE_AUTO_PT.exec(texto))) [esporte, periodo, resto] = [PT_ESPORTE[m[1].toLowerCase()], PT_PERIODO[m[2].toLowerCase()], m[3]];
+  else return texto;
+  const e = ESPORTES_AUTO[esporte];
+  const p = PERIODOS_AUTO[periodo];
+  if (idioma === "en") return `${p.en} ${e.en}${resto || ""}`;
+  const [palavra, genero] = e[idioma] || e.pt;
+  const quando = p[idioma] ?? p.pt;
+  return `${palavra} ${typeof quando === "string" ? quando : quando[genero]}${resto || ""}`;
+}
 export const corGrupo = (g) => `var(--c-${g})`;
 
 // o país no idioma da página, pelo código ("BR" vira Brasil, Brazil ou Brasil)
@@ -181,6 +223,18 @@ export function periodoPrevisto(prev) {
   m = /^(\d{4})$/.exec(texto);
   if (m) return { ini: new Date(+m[1], 0, 1), fim: new Date(+m[1] + 1, 0, 1), texto: m[1] };
   return null;
+}
+
+// as edições anteriores de uma prova alvo: os treinos marcados como prova cujo nome bate com "busca"
+export function edicoesDaProva(alvo, atividades) {
+  if (!alvo?.busca) return [];
+  let re;
+  try {
+    re = new RegExp(semAcento(alvo.busca), "i");
+  } catch {
+    return [];
+  }
+  return atividades.filter((a) => a.prova && a.grupo === "corrida" && re.test(semAcento(a.n))).sort((x, y) => x.data - y.data);
 }
 
 // --------------------------------------------------------------- números
@@ -323,7 +377,7 @@ export async function buscarJSON(caminho, opcional = false) {
 export function prepararAtividades(lista) {
   return lista.map((a) => {
     const data = dataLocal(a.d);
-    return { ...a, data, dia: chaveDia(data), ano: data.getFullYear(), grupo: grupoDe(a.t) };
+    return { ...a, n: nomeTreino(a.n), data, dia: chaveDia(data), ano: data.getFullYear(), grupo: grupoDe(a.t) };
   });
 }
 
@@ -334,6 +388,7 @@ export async function carregarTudo() {
     buscarJSON("config/plano.json", true),
   ]);
   site.atividades = prepararAtividades(site.atividades);
+  for (const r of site.recordes || []) for (const x of r.top || []) x.n = nomeTreino(x.n);
   // "rascunho": true no plano.json esconde as semanas (a prova e a contagem continuam)
   if (plano?.rascunho) plano.semanas = [];
   return { site, perfil: perfil || {}, plano };
@@ -387,7 +442,41 @@ export const esc = (s) =>
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 
-export const linkTreino = (id) => `atividade.html?id=${encodeURIComponent(id)}`;
+// No site publicado, cada treino tem a sua página (t/123.html), com nome, distância e tempo na prévia do
+// link (WhatsApp, Instagram...). O workflow cria essas páginas e marca o HTML com <meta name="previas">;
+// fora dele (no computador), o link continua sendo atividade.html?id=123.
+const COM_PREVIAS = !!document.querySelector('meta[name="previas"]');
+export const linkTreino = (id) => (COM_PREVIAS ? `t/${encodeURIComponent(id)}.html` : `atividade.html?id=${encodeURIComponent(id)}`);
+
+// No celular, listas compridas mostram só as primeiras e um botão para o resto. No computador, tudo
+// aparece (é só CSS: o botão e os itens escondidos dependem da largura). "chave" lembra quem já abriu,
+// para a lista não fechar de novo quando a seção é redesenhada; "aoAbrir" redesenha o que precisa medir
+// a largura (gráficos escondidos são desenhados sem largura).
+const listasAbertas = new Set();
+export function recolherNoCelular(lista, { quantos, chave, aoAbrir } = {}) {
+  if (!lista) return;
+  const proximo = lista.nextElementSibling;
+  if (proximo?.classList.contains("ver-mais-cel")) proximo.remove();
+  const itens = [...lista.children];
+  itens.forEach((el, i) => el.classList.toggle("extra-cel", i >= quantos));
+  const escondidos = itens.length - quantos;
+  if (escondidos < 2 || listasAbertas.has(chave)) {
+    lista.classList.remove("recolhe-cel");
+    return;
+  }
+  lista.classList.add("recolhe-cel");
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "mais ver-mais-cel";
+  botao.textContent = t("Mostrar mais {n}", { n: escondidos });
+  botao.onclick = () => {
+    listasAbertas.add(chave);
+    lista.classList.remove("recolhe-cel");
+    botao.remove();
+    aoAbrir?.();
+  };
+  lista.after(botao);
+}
 
 // abas: [{valor, rotulo}] → botões com aria-pressed
 export function abas(el, opcoes, atual, aoEscolher) {
@@ -450,14 +539,15 @@ const NOMES_IDIOMA = { pt: "Português", en: "English", es: "Español" };
 
 // O cabeçalho: as páginas do site, um botão "Seções" (na página que tem seções) e um só botão de
 // preferências (idioma, km/mi e tema). Em telas estreitas, páginas e seções ficam no botão "Menu".
-// O Plano só entra na lista quando o plano está publicado.
-export function montarTopo({ nome, secoes = [], pagina = "", plano = false }) {
+// O Plano só entra na lista quando o plano está publicado; a Saúde, quando "saude": true no perfil.json.
+export function montarTopo({ nome, secoes = [], pagina = "", plano = false, saude = false }) {
   const paginas = [
     ["./", t("Início"), "inicio"],
     ["provas.html", t("Provas"), "provas"],
     ["evolucao.html", t("Evolução"), "evolucao"],
     ["pontos.html", t("O ano em pontos"), "pontos"],
     ...(plano ? [["plano.html", t("Plano"), "plano"]] : []),
+    ...(saude || pagina === "saude" ? [["saude.html", t("Saúde"), "saude"]] : []),
   ];
   const linkPagina = ([href, txt, id]) => `<a href="${href}"${id === pagina ? ' aria-current="page"' : ""}>${esc(txt)}</a>`;
   const topo = $(".topo");

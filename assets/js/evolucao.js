@@ -21,7 +21,7 @@ async function iniciar() {
   CORRIDAS = A.filter((a) => a.grupo === "corrida").sort((x, y) => x.data - y.data);
   porId = new Map(A.map((a) => [a.id, a]));
   document.title = t("Evolução: {nome}", { nome: nomeSite(S, P) });
-  montarTopo({ nome: nomeTopo(S, P), pagina: "evolucao", plano: PL?.semanas?.length > 0 });
+  montarTopo({ nome: nomeTopo(S, P), pagina: "evolucao", plano: PL?.semanas?.length > 0, saude: !!P.saude });
   montarRodape(S, P);
   if (!CORRIDAS.length) {
     $("#evolucao").innerHTML = `<p class="vazio">${t("Nenhum treino ainda")}</p>`;
@@ -177,7 +177,7 @@ function graficoMarcas(el, lista, r) {
     const cx = x(p.data).toFixed(1);
     const cy = y(p.t).toFixed(1);
     const dica = `${dataLonga(p.data)}\n${relogio(p.t)}, ${pace(DISTANCIAS.find(([n]) => n === estado.distancia)[1], p.t)}${p.a ? `\n${p.a.n}` : ""}`;
-    corpo += `<a href="${linkTreino(p.id)}"><circle class="pt${p.oficial ? " oficial" : ""}" cx="${cx}" cy="${cy}" r="3.2"/><circle class="alvo-toque" cx="${cx}" cy="${cy}" r="9" data-dica="${esc(dica)}"/></a>`;
+    corpo += `<a href="${linkTreino(p.id)}" aria-label="${esc(dica.replace(/\n/g, ", "))}"><circle class="pt${p.oficial ? " oficial" : ""}" cx="${cx}" cy="${cy}" r="3.2"/><circle class="alvo-toque" cx="${cx}" cy="${cy}" r="13" data-dica="${esc(dica)}"/></a>`;
   }
 
   // a linha dos recordes, em degraus, até hoje
@@ -416,7 +416,8 @@ function desenharDispersao() {
     for (const a of g.lista) {
       const cx = x(a.hr).toFixed(1);
       const cy = y(paceSeg(a.m, a.s)).toFixed(1);
-      corpo += `<a href="${linkTreino(a.id)}"><circle class="pt-disp ${g.classe}" cx="${cx}" cy="${cy}" r="4" data-dica="${esc(`${dataLonga(a.data)}\n${a.n}\n${pace(a.m, a.s)}, ${num(a.hr)} bpm, ${distTreino(a.m)}`)}"/></a>`;
+      const dica = `${dataLonga(a.data)}\n${a.n}\n${pace(a.m, a.s)}, ${num(a.hr)} bpm, ${distTreino(a.m)}`;
+      corpo += `<a href="${linkTreino(a.id)}" aria-label="${esc(dica.replace(/\n/g, ", "))}"><circle class="pt-disp ${g.classe}" cx="${cx}" cy="${cy}" r="4"/><circle class="alvo-toque" cx="${cx}" cy="${cy}" r="13" data-dica="${esc(dica)}"/></a>`;
     }
   }
   for (const g of grupos) {
@@ -442,22 +443,29 @@ function anoAno() {
       const l = melhores[n].filter((x) => x.data.getFullYear() === ano);
       return l.length ? relogio(Math.min(...l.map((x) => x.t))) : "–";
     };
-    return `<tr>
-      <td><b>${ano}</b></td>
-      <td class="num">${num(doAno.length)}</td>
-      <td class="num">${esc(dist(m))}</td>
-      <td class="num">${esc(pace(m, s))}</td>
-      <td class="num">${fc ? `${num(fc)} bpm` : "–"}</td>
-      <td class="num">${longa ? `<a href="${linkTreino(longa.id)}">${esc(distTreino(longa.m))}</a>` : "–"}</td>
-      <td class="num">${melhor("5K")}</td>
-      <td class="num">${melhor("10K")}</td>
-      <td class="num">${melhor("Half-Marathon")}</td>
-      <td class="num">${num(doAno.filter((a) => a.prova).length)}</td>
-    </tr>`;
+    return {
+      ano,
+      celulas: [
+        num(doAno.length),
+        esc(dist(m)),
+        esc(pace(m, s)),
+        fc ? `${num(fc)} bpm` : "–",
+        longa ? `<a href="${linkTreino(longa.id)}">${esc(distTreino(longa.m))}</a>` : "–",
+        melhor("5K"),
+        melhor("10K"),
+        melhor("Half-Marathon"),
+        num(doAno.filter((a) => a.prova).length),
+      ],
+    };
   });
-  return `<div class="tabela-rolagem"><table class="resultados ano-a-ano">
-    <thead><tr><th>${t("Ano")}</th><th class="num">${t("Corridas")}</th><th class="num">${t("Distância")}</th><th class="num">${t("Ritmo médio")}</th><th class="num">${t("FC média")}</th><th class="num">${t("Mais longa")}</th><th class="num">${esc(nomeDist("5K"))}</th><th class="num">${esc(nomeDist("10K"))}</th><th class="num">${esc(nomeDist("Half-Marathon"))}</th><th class="num">${t("Provas")}</th></tr></thead>
-    <tbody>${linhas.join("")}</tbody></table></div>`;
+  const titulos = [t("Corridas"), t("Distância"), t("Ritmo médio"), t("FC média"), t("Mais longa"), esc(nomeDist("5K")), esc(nomeDist("10K")), esc(nomeDist("Half-Marathon")), t("Provas")];
+  // no computador, uma tabela; no celular, um cartão por ano (dez colunas não cabem numa tela estreita)
+  return `<div class="tabela-rolagem so-largo-bloco"><table class="resultados ano-a-ano">
+    <thead><tr><th>${t("Ano")}</th>${titulos.map((x) => `<th class="num">${x}</th>`).join("")}</tr></thead>
+    <tbody>${linhas.map((l) => `<tr><td><b>${l.ano}</b></td>${l.celulas.map((c) => `<td class="num">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <ul class="anos-cartoes so-estreito-bloco">${linhas
+      .map((l) => `<li><h3>${l.ano}</h3><dl>${l.celulas.map((c, i) => `<div><dt>${titulos[i]}</dt><dd>${c}</dd></div>`).join("")}</dl></li>`)
+      .join("")}</ul>`;
 }
 
 iniciar();

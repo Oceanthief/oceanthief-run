@@ -140,6 +140,17 @@ button {
   padding: 1.5rem 0;
 }
 
+/* Enquanto a página carrega, o conteúdo ocupa pelo menos a tela toda: o rodapé já nasce lá embaixo
+   e não aparece no meio da tela para depois ser empurrado. */
+main {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.abertura > .vazio {
+  margin: 0;
+}
+
 .so-leitor {
   position: absolute;
   width: 1px;
@@ -490,19 +501,31 @@ h3 {
   color: var(--texto-3);
 }
 
+/* o botão tem 25,6 px para o dedo; o círculo desenhado continua pequeno, e a margem negativa
+   mantém o rótulo no mesmo lugar */
 .num-capa .info {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin: -0.225rem;
   padding: 0;
-  border: 1px solid currentColor;
+  border: 0;
   border-radius: 50%;
   background: none;
   color: inherit;
   font: 600 0.625rem/1 var(--mono);
   letter-spacing: 0;
   cursor: help;
+}
+
+.num-capa .info::before {
+  content: "";
+  position: absolute;
+  inset: 0.225rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
 }
 
 .num-capa .comparacao {
@@ -1758,6 +1781,7 @@ table.resultados {
 .voltar {
   display: inline-block;
   margin: 1.5rem 0 0;
+  padding: 0.2rem 0;
   color: var(--texto-2);
   text-decoration: none;
   font-size: 0.9375rem;

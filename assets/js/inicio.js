@@ -4,6 +4,7 @@ import {
   montarRodape, montarTopo, nomeSite, nomeTopo, nomeTipo, num, num1, pace, paceSeg, quandoRelativo, reduzirMovimento, relogio,
   ritmo, rotuloDist, getUnidade, buscarJSON, diaSemana, NOMES_ESFORCO, CONDICOES, contagemRegressiva,
   DIAS_CURTOS, DIAS_LONGOS, LOCALE, nomePais, periodoPrevisto, plural, semAcento, t, tr, trechosRota,
+  edicoesDaProva, recolherNoCelular,
 } from "./comum.js";
 import { barras, barrasH, calendario, dispersao, miniLinha, rosca } from "./graficos.js";
 import { globoOrbita, globoVoltas, montanha, muro } from "./capa.js";
@@ -48,7 +49,7 @@ async function iniciar() {
 
   const links = [["#sobre", t("Sobre")], ...(P.provas_alvo?.length ? [["#alvos", t("Alvos")]] : []), ["#recordes", t("Recordes")], ["#recentes", t("Recentes")], ["#destaques", t("Destaques")],
     ["#numeros", t("Números")], ["#constancia", t("Constância")], ["#clima", t("Clima")], ["#lugares", t("Lugares")], ["#equipamento", t("Equipamento")]];
-  montarTopo({ nome: nomeTopo(S, P), secoes: links.filter(([h]) => document.querySelector(h)), pagina: "inicio", plano: PLANO?.semanas?.length > 0 });
+  montarTopo({ nome: nomeTopo(S, P), secoes: links.filter(([h]) => document.querySelector(h)), pagina: "inicio", plano: PLANO?.semanas?.length > 0, saude: !!P.saude });
   montarRodape(S, P);
 
   for (const [id, padrao] of Object.entries(TITULOS)) {
@@ -338,16 +339,7 @@ function ficha() {
 // o calendário da temporada; a prova A é a principal (a do plano)
 const nomePrioridade = (p) => ({ A: t("prioridade|Principal"), B: t("prioridade|Secundária"), C: t("prioridade|Treino") })[p] || p;
 // as edições anteriores, pelos treinos marcados como prova cujo nome bate com "busca"
-function edicoes(p) {
-  if (!p.busca) return [];
-  let re;
-  try {
-    re = new RegExp(semAcento(p.busca), "i");
-  } catch {
-    return [];
-  }
-  return A.filter((a) => a.prova && a.grupo === "corrida" && re.test(semAcento(a.n))).sort((x, y) => x.data - y.data);
-}
+const edicoes = (p) => edicoesDaProva(p, A);
 
 function alvos() {
   const sec = $("#alvos");
@@ -450,6 +442,7 @@ function alvos() {
     : "";
 
   $("#lista-alvos").innerHTML = `${linha}${futuras.length ? `<ol class="alvos">${futuras.map(cartao).join("")}</ol>` : ""}${jaCorridas}`;
+  recolherNoCelular($("#lista-alvos ol.alvos"), { quantos: 3, chave: "alvos" });
 }
 
 // --------------------------------------------------------------- recordes
@@ -504,7 +497,7 @@ function recordes() {
           </tr>`;
         })
         .join("")}</tbody></table></div>
-      <p class="secundario" style="color:var(--texto-3);font-size:.8125rem;margin:.75rem 0 0">${t("Melhores trechos dentro de qualquer corrida, medidos pelo Strava.")} ${t("Na meia maratona e na maratona, o tempo das provas também conta, mesmo quando o GPS marcou um pouco menos.")}${S.detalhados < corridas ? ` ${t("Ainda faltam detalhes de algumas corridas antigas: eles chegam aos poucos a cada sincronização.")}` : ""}</p>
+      <p class="secundario" style="color:var(--texto-3);font-size:.8125rem;margin:.75rem 0 0">${t("Melhores trechos dentro de qualquer corrida, medidos pelo Strava.")} ${t("Na meia maratona e na maratona, o tempo das provas também conta, mesmo quando o GPS marcou um pouco menos.")} ${t("O tempo de cada trecho conta as paradas, como no Strava. Por isso pode ser maior que o tempo em movimento.")}${S.detalhados < corridas ? ` ${t("Ainda faltam detalhes de algumas corridas antigas: eles chegam aos poucos a cada sincronização.")}` : ""}</p>
       <a class="mais" href="evolucao.html">${t("Ver a evolução das marcas")}</a>`;
     corpo.querySelector("tbody").onclick = (ev) => {
       const tr = ev.target.closest("tr[data-id]");
@@ -571,6 +564,7 @@ function conquistas() {
       .map(([v, t, txt, id]) => `<div class="conquista"><strong>${esc(v)}</strong><span class="titulo">${id ? `<a href="${linkTreino(id)}">${esc(t)}</a>` : esc(t)}</span><p>${esc(txt)}</p></div>`)
       .join("") +
     manuais.map((c) => `<div class="conquista manual"><strong>${esc(tr(c.titulo))}</strong><p>${esc(tr(c.texto) || "")}</p></div>`).join("");
+  recolherNoCelular($("#conquistas"), { quantos: 3, chave: "conquistas" });
 }
 
 // --------------------------------------------------------------- recentes
@@ -682,6 +676,7 @@ function destaques() {
         })
         .join("")}</ol>`
     : `<p class="vazio">${t("Nenhum treino nesta categoria.")}</p>`;
+  recolherNoCelular($("#tabela-destaques .mosaico-rotas"), { quantos: 4, chave: "destaques" });
 }
 
 // o desenho de uma ou mais rotas encaixado num quadrado (a longitude é corrigida pela latitude)
@@ -733,6 +728,7 @@ function numeros() {
   const aparelhos = L.filter((a) => a.ap);
   if (aparelhos.length) caixa("g-aparelhos", t("Aparelhos"), t("O que registrou os treinos."));
   $("#graficos").innerHTML = caixas.join("");
+  recolherNoCelular($("#graficos"), { quantos: 4, chave: "numeros", aoAbrir: numeros });
 
   if (!L.length) return;
 

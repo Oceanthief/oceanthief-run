@@ -319,8 +319,11 @@ h3 {
 }
 
 /* ------------------------------------------------------------- abertura */
+/* a abertura já reserva a tela toda enquanto carrega: as seções de baixo nascem fora da tela */
 .com-capa .abertura {
   padding-top: 0;
+  min-height: 100vh;
+  min-height: 100svh;
 }
 
 /* dois painéis de foto, de borda a borda */
@@ -570,10 +573,16 @@ h3 {
   color: var(--texto-3);
 }
 
+/* o círculo desenhado tem 1,1rem; o botão em volta, 1,6rem (25,6 px) para o dedo */
 .faixa-numeros .num-capa .info {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin: -0.25rem;
   font: 600 0.65rem/1 var(--sans);
+}
+
+.faixa-numeros .num-capa .info::before {
+  inset: 0.25rem;
 }
 
 /* cartões com as comparações e os desenhos */
@@ -1005,6 +1014,8 @@ h3 {
 }
 
 .alvo .acoes a {
+  display: inline-block;
+  padding: 0.2rem 0;
   color: var(--destaque-tx);
 }
 
@@ -1017,10 +1028,11 @@ h3 {
   color: inherit;
 }
 
+/* um pouco mais apagado que o título, mas ainda com contraste de 4,9:1 sobre o vermelho */
 .alvo.principal .quando,
 .alvo.principal dt,
 .alvo.principal .faltam {
-  opacity: 0.82;
+  opacity: 0.94;
 }
 
 .alvo.principal .selo-prio b {
@@ -1112,8 +1124,9 @@ h3 {
   color: inherit;
 }
 
+/* sem transparência: sobre o laranja, o creme inteiro dá 4,7:1 */
 .conquista:first-child p {
-  opacity: 0.85;
+  opacity: 1;
 }
 
 /* -------------------------------------------------------------- recentes */
@@ -2272,7 +2285,7 @@ a.mais {
 .cartao-previsao.meta p,
 .cartao-previsao.meta span {
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.94;
 }
 
 /* ------------------------------------------------- Evolução: mês a mês */
@@ -2512,6 +2525,7 @@ a.mais {
 }
 
 .pontos-tabela summary {
+  padding: 0.2rem 0;
   cursor: pointer;
   color: var(--texto-3);
   font-size: 0.875rem;
@@ -2545,13 +2559,19 @@ a.mais {
     flex-wrap: nowrap;
   }
 
+  .historia-barra {
+    gap: 0.5rem;
+  }
+
   .historia-barra .abas button {
-    padding: 0.3rem 0.65rem;
+    padding: 0.3rem 0.5rem;
     font-size: 0.8125rem;
   }
 
+  /* 24 px por capítulo, o mínimo para o dedo */
   .historia-marcas button {
-    width: 1.3rem;
+    width: 1.5rem;
+    height: 1.75rem;
   }
 
   .historia-capitulos {
@@ -2903,4 +2923,458 @@ a.mais {
   .comp-corpo {
     padding: 1rem;
   }
+}
+
+/* ------------------------------------------ listas mais curtas no celular
+   recolherNoCelular() (comum.js) marca os itens a mais e põe o botão "Mostrar mais" depois da lista.
+   No computador, o botão some e tudo aparece. */
+.ver-mais-cel {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .recolhe-cel > .extra-cel {
+    display: none;
+  }
+
+  .ver-mais-cel {
+    display: inline-block;
+  }
+
+  /* a lista de provas da inicial já tem o link "Ver todas as provas": no celular, as quatro últimas bastam */
+  #provas .lista-provas li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------- Evolução: ano a ano
+   Tabela no computador; no celular, um cartão por ano. */
+.anos-cartoes {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anos-cartoes li {
+  padding: 1.1rem 1.25rem 1.2rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--painel);
+}
+
+.anos-cartoes h3 {
+  margin: 0 0 0.75rem;
+  font-family: var(--serifa);
+  font-weight: 400;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.anos-cartoes dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 0.5rem;
+  margin: 0;
+}
+
+.anos-cartoes dt {
+  font-size: 0.75rem;
+  color: var(--texto-3);
+}
+
+.anos-cartoes dd {
+  margin: 0.15rem 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.anos-cartoes dd a {
+  color: inherit;
+}
+
+@media (min-width: 720px) {
+  .so-estreito-bloco {
+    display: none !important;
+  }
+}
+
+@media (max-width: 719px) {
+  .so-largo-bloco {
+    display: none !important;
+  }
+}
+
+/* --------------------------------------------------------------- Saúde
+   A tela da senha e as seções que aparecem depois dela. */
+.saude-tranca {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 12vh, 7rem) 0 4rem;
+  text-align: center;
+}
+
+.saude-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid var(--linha-forte);
+  border-radius: 50%;
+  color: var(--destaque-tx);
+}
+
+.saude-icone svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.saude-tranca h1 {
+  margin: 1.1rem 0 0.6rem;
+  font-family: var(--serifa);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 8vw, 3.6rem);
+  line-height: 1;
+}
+
+.saude-tranca > p {
+  margin: 0 auto 2rem;
+  max-width: 22rem;
+  color: var(--texto-2);
+}
+
+.saude-form {
+  display: grid;
+  gap: 0.6rem;
+  text-align: left;
+}
+
+.saude-form > label:first-child {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.saude-campo {
+  display: flex;
+  border: 1px solid var(--linha-forte);
+  border-radius: 10px;
+  background: var(--painel);
+}
+
+.saude-campo:focus-within {
+  border-color: var(--destaque);
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.saude-campo input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 0.9rem;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.saude-campo input:focus {
+  outline: none;
+}
+
+.saude-ver {
+  padding: 0 0.9rem;
+  border: 0;
+  background: none;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saude-ver:hover {
+  color: var(--texto);
+}
+
+.saude-lembrar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 32px;
+  font-size: 0.9375rem;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+
+.saude-lembrar input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--destaque);
+}
+
+.saude-abrir {
+  height: 48px;
+  margin-top: 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saude-abrir:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.saude-erro {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  color: var(--destaque-tx);
+}
+
+.saude-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.saude-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-bottom: 0.4rem;
+}
+
+.saude-acoes p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--texto-3);
+}
+
+.saude-sair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.saude-sair svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.suplementos {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 720px) {
+  .suplementos {
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  }
+}
+
+.suplementos li {
+  padding: 1.2rem 1.3rem 1.3rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--painel);
+}
+
+.suplementos h3 {
+  margin: 0;
+  font-family: var(--serifa);
+  font-weight: 400;
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+
+.suplementos .dose {
+  margin: 0.3rem 0 0;
+  font-weight: 650;
+  color: var(--destaque-tx);
+}
+
+.suplementos dl {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--linha);
+}
+
+.suplementos dt {
+  font-size: 0.75rem;
+  color: var(--texto-3);
+}
+
+.suplementos dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.suplementos .obs {
+  margin: 0.8rem 0 0;
+  font-size: 0.875rem;
+  color: var(--texto-2);
+}
+
+.grafico .barra-saude {
+  fill: var(--destaque);
+}
+
+.grafico .media-saude {
+  stroke: var(--texto-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.saude-unico {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.exames-data + .exames-data {
+  margin-top: 2rem;
+}
+
+.exames-data h3 small {
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  color: var(--texto-3);
+}
+
+.resultados.exames td {
+  vertical-align: top;
+}
+
+.resultados.exames small {
+  color: var(--texto-3);
+}
+
+/* no celular, cada exame vira um bloco: o nome em cima; resultado e referência lado a lado; a situação embaixo */
+@media (max-width: 719px) {
+  .exames-data .tabela-rolagem {
+    overflow: visible;
+  }
+
+  .resultados.exames,
+  .resultados.exames tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .resultados.exames thead {
+    display: none;
+  }
+
+  .resultados.exames tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 1rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--linha);
+  }
+
+  .resultados.exames td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .resultados.exames td:first-child,
+  .resultados.exames td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .resultados.exames td:nth-child(3) {
+    text-align: right;
+  }
+
+  .resultados.exames td[data-rotulo]::before {
+    content: attr(data-rotulo) " ";
+    color: var(--texto-3);
+    font-size: 0.75rem;
+  }
+}
+
+/* a faixa de referência (mais clara) e o valor (o ponto) */
+.regua {
+  position: relative;
+  display: block;
+  width: 7rem;
+  height: 6px;
+  margin: 0.45rem 0 0 auto;
+  border-radius: 3px;
+  background: var(--linha);
+}
+
+.regua .faixa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--linha-forte);
+}
+
+.regua .valor {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--painel);
+  border-radius: 50%;
+  background: var(--texto);
+}
+
+.situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.situacao b {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  font-size: 0.75rem;
+}
+
+.situacao.dentro {
+  color: var(--texto-2);
+}
+
+.situacao.dentro b {
+  background: var(--painel-2);
+}
+
+.situacao.acima,
+.situacao.abaixo {
+  color: var(--destaque-tx);
+}
+
+.situacao.acima b,
+.situacao.abaixo b {
+  background: var(--destaque);
+  color: var(--sobre-destaque);
 }

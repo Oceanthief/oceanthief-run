@@ -7,7 +7,8 @@ import { barrasH } from "./graficos.js";
 import { abrirCompartilhar } from "./compartilhar.js";
 
 iniciarDicas();
-const id = new URLSearchParams(location.search).get("id");
+// atividade.html?id=123 ou a página própria do treino, t/123.html
+const id = new URLSearchParams(location.search).get("id") || /\/t\/(\d+)\.html$/.exec(location.pathname)?.[1] || null;
 let S, P, T, vizinhos, PLANO, LISTA;
 
 iniciar();
@@ -20,7 +21,7 @@ async function iniciar() {
     return;
   }
   P ||= {};
-  montarTopo({ nome: nomeTopo(S, P), plano: !!(PLANO?.semanas?.length && !PLANO.rascunho) });
+  montarTopo({ nome: nomeTopo(S, P), plano: !!(PLANO?.semanas?.length && !PLANO.rascunho), saude: !!P.saude });
   montarRodape(S, P);
 
   const lista = prepararAtividades(S.atividades);
@@ -76,7 +77,7 @@ function desenhar() {
       </div>
       <div>
         ${T.parciais?.length > 1 ? `<h3 class="bloco-titulo">${t("Parciais")}</h3><p class="nota" style="color:var(--texto-3);font-size:.8125rem;margin:-.5rem 0 .9rem">${t("Barra maior, quilômetro mais rápido.")}</p><div id="parciais"></div>` : ""}
-        ${T.esforcos?.length ? `<h3 class="bloco-titulo" style="margin-top:2rem">${t("Melhores trechos")}</h3><div id="esforcos"></div>` : ""}
+        ${T.esforcos?.length ? `<h3 class="bloco-titulo" style="margin-top:2rem">${t("Melhores trechos")}</h3><div id="esforcos"></div><p class="nota" style="color:var(--texto-3);font-size:.8125rem;margin:.75rem 0 0">${t("O tempo de cada trecho conta as paradas, como no Strava. Por isso pode ser maior que o tempo em movimento.")}</p>` : ""}
       </div>
     </div>
     <section class="serie-treino" id="serie-treino"></section>
