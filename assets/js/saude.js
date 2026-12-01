@@ -375,7 +375,8 @@ function serie(el, pontos, { titulo, fmt, eixo, minimo, passos, barras = false, 
   });
   corpo += `<line class="eixo" x1="${m.l}" x2="${largura - m.r}" y1="${m.t + h}" y2="${m.t + h}"/>`;
 
-  const dica = (p) => `${dataLonga(p.d)}\n${fmt(p.y)}`;
+  // no sono, a nota que a Garmin deu para a noite (vem da exportação, campo "nota")
+  const dica = (p) => `${dataLonga(p.d)}\n${fmt(p.y)}${Number.isFinite(Number(p.nota)) && p.nota !== "" ? `\n${t("Nota do sono: {n}", { n: num(Number(p.nota)) })}` : ""}`;
   if (barras) {
     const dia = (w / ((x1 - x0) / 864e5));
     const bw = Math.max(1.5, Math.min(14, dia * 0.7));

@@ -214,6 +214,7 @@ Formato de `data/local/saude.json` (todas as listas podem ficar vazias; textos a
 }
 ```
 
+- **Sono, FC de repouso e peso da Garmin:** peça a exportação no Garmin Connect (Conta → Gerenciamento de dados → Exportar dados), descompacte numa pasta fora do GitHub e rode `python -I scripts/importar_garmin.py "pasta"` e depois `node scripts/cifrar_saude.mjs`. O importador junta por data com o que já estava em `data/local/saude.json`. O peso do perfil da Garmin não conta como pesagem (ali fica o valor de fábrica, 68,04 kg, e as correções de digitação): só entra o último, e só quando não há pesagem nenhuma.
 - **Lembrar neste aparelho** guarda a chave (nunca a senha) no navegador, num formato que nem o próprio site consegue exportar. "Fechar" apaga.
 - O sal fica o mesmo entre uma atualização e outra, para ninguém precisar digitar de novo só porque os dados mudaram. Ao trocar a senha, rode `node scripts/cifrar_saude.mjs --novo-sal`.
 - A mesma senha vale para todo mundo: não dá para tirar o acesso de uma pessoa só. As versões antigas de `data/saude.json` continuam no histórico do GitHub e abrem com a senha que valia na época.

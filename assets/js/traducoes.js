@@ -958,6 +958,7 @@ const FRASES = {
   "Resultado": ["Result", "Resultado"],
   "Referência": ["Reference", "Referencia"],
   "{titulo}: de {a} a {b}, {n} registros": ["{titulo}: {a} to {b}, {n} entries", "{titulo}: del {a} al {b}, {n} registros"],
+  "Nota do sono: {n}": ["Sleep score: {n}", "Puntuación del sueño: {n}"],
 };
 
 const separar = (i) => Object.fromEntries(Object.entries(FRASES).map(([pt, versoes]) => [pt, versoes[i]]));
