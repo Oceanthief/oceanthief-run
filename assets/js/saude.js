@@ -387,13 +387,19 @@ function serie(el, pontos, { titulo, fmt, eixo, minimo, passos, barras = false, 
       corpo += `<rect class="alvo-toque" x="${(px - Math.max(bw, dia) / 2).toFixed(1)}" y="${m.t}" width="${Math.max(bw, dia).toFixed(1)}" height="${h}" data-dica="${esc(dica(p))}"/>`;
     }
   } else {
-    corpo += `<path class="linha-mes" d="${pontos.map((p, i) => `${i ? "L" : "M"}${x(p.d).toFixed(1)} ${y(p.y).toFixed(1)}`).join("")}"/>`;
+    // mais de uma semana sem registro (o relógio fora do pulso) quebra a linha: nada de ligar os dois lados
+    // com uma reta, como se houvesse medida no meio
+    const LACUNA = 7 * 864e5;
+    const comeca = (i) => i === 0 || pontos[i].d - pontos[i - 1].d > LACUNA;
+    corpo += `<path class="linha-mes" d="${pontos.map((p, i) => `${comeca(i) ? "M" : "L"}${x(p.d).toFixed(1)} ${y(p.y).toFixed(1)}`).join("")}"/>`;
     const pequenos = pontos.length > 60;
-    for (const p of pontos) {
+    pontos.forEach((p, i) => {
       const cx = x(p.d).toFixed(1);
       const cy = y(p.y).toFixed(1);
-      corpo += `${pequenos ? "" : `<circle class="pt-mes" cx="${cx}" cy="${cy}" r="3.5"/>`}<circle class="alvo-toque" cx="${cx}" cy="${cy}" r="12" data-dica="${esc(dica(p))}"/>`;
-    }
+      // um registro sozinho entre duas lacunas não vira linha: ganha um ponto para aparecer
+      const sozinho = comeca(i) && (i === pontos.length - 1 || comeca(i + 1));
+      corpo += `${pequenos && !sozinho ? "" : `<circle class="pt-mes" cx="${cx}" cy="${cy}" r="${pequenos ? 2.5 : 3.5}"/>`}<circle class="alvo-toque" cx="${cx}" cy="${cy}" r="12" data-dica="${esc(dica(p))}"/>`;
+    });
   }
   if (comMedia && pontos.length > 1) {
     const yv = y(media(pontos)).toFixed(1);
