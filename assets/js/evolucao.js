@@ -2,7 +2,7 @@
 import {
   $, abas, aoMudarUnidade, aoRedimensionar, buscarJSON, carregarTudo, dataCurta, dataLonga, dist, distTreino, esc,
   iniciarDicas, linkTreino, MESES_CURTOS, montarRodape, montarTopo, NOMES_ESFORCO, nomeSite, nomeTopo, num, pace, paceSeg,
-  getUnidade, relogio, rotuloDist, t,
+  getUnidade, relogio, rotuloDist, t, distValor, inicioSemana,
 } from "./comum.js";
 import { DISTANCIAS, esforcosEm, previsoes, provaAlvo } from "./previsao.js";
 
@@ -92,6 +92,8 @@ function desenhar() {
 
     ${previsao()}
 
+    ${anoContraAno()}
+
     <section class="secao secao-pagina" id="meses">
       <div class="secao-cabeca"><h2>${t("Mês a mês")}</h2></div>
       <div class="grade-evolucao" id="grade-meses"></div>
@@ -111,7 +113,119 @@ function desenhar() {
 
 function desenharGraficos() {
   desenharMarcas();
+  desenharSemanas();
   desenharMeses();
+}
+
+// ------------------------------------------------------------- ano contra ano
+// Cada semana (de segunda a domingo) deste ano ao lado da mesma semana do ano anterior. A semana 0 é a
+// que tem o 1º de janeiro; "a mesma semana" do ano passado é a de mesmo número.
+const SEMANA_MS = 7 * 864e5;
+const indiceSemana = (d, ano) => Math.round((inicioSemana(d) - inicioSemana(new Date(ano, 0, 1))) / SEMANA_MS);
+
+function semanasDoAno(ano) {
+  const v = new Array(54).fill(0);
+  for (const a of CORRIDAS) {
+    if (a.ano !== ano) continue;
+    const i = indiceSemana(a.data, ano);
+    if (i >= 0 && i < 54) v[i] += a.m;
+  }
+  return v;
+}
+
+function comparacao(atual, antes, anoAntes) {
+  if (!antes && !atual) return "";
+  const dif = atual - antes;
+  if (Math.abs(dif) < 50) return t("igual a {ano}", { ano: anoAntes });
+  return dif > 0 ? t("+{d} sobre {ano}", { d: dist(dif), ano: anoAntes }) : t("−{d} sobre {ano}", { d: dist(-dif), ano: anoAntes });
+}
+
+function anoContraAno() {
+  const hoje = new Date();
+  const ano = hoje.getFullYear();
+  if (!CORRIDAS.some((a) => a.ano === ano - 1)) return "";
+  const agora = semanasDoAno(ano), antes = semanasDoAno(ano - 1);
+  const i = indiceSemana(hoje, ano);
+  const soma = (v, de, ate) => v.slice(Math.max(0, de), ate + 1).reduce((s, x) => s + x, 0);
+  // no ano até hoje, o ano passado vai até o mesmo dia (364 dias atrás, para cair no mesmo dia da semana)
+  const mesmoDia = new Date(hoje.getTime() - 364 * 864e5);
+  const anoAte = CORRIDAS.filter((a) => a.ano === ano && a.data <= hoje).reduce((s, a) => s + a.m, 0);
+  const anoAteAntes = CORRIDAS.filter((a) => a.ano === ano - 1 && a.data <= mesmoDia).reduce((s, a) => s + a.m, 0);
+  const cartoes = [
+    [t("Esta semana"), agora[i], antes[i]],
+    [t("Últimas 4 semanas"), soma(agora, i - 3, i), soma(antes, i - 3, i)],
+    [t("No ano até hoje"), anoAte, anoAteAntes],
+  ];
+  return `
+    <section class="secao secao-pagina" id="ano-contra-ano">
+      <div class="secao-cabeca"><div><h2>${t("Ano contra ano")}</h2><p class="sub">${esc(t("Cada semana de {ano} ao lado da mesma semana de {antes}.", { ano, antes: ano - 1 }))}</p></div></div>
+      <dl class="faixa-numeros aa-faixa">${cartoes
+        .map(([rot, a, b]) => {
+          const txt = comparacao(a, b, ano - 1);
+          return `<div class="num-capa">${txt ? `<dd class="variacao${a < b - 50 ? " abaixo" : ""}">${esc(txt)}</dd>` : ""}<dt class="rotulo">${esc(rot)}</dt><dd class="valor">${esc(dist(a))}</dd></div>`;
+        })
+        .join("")}</dl>
+      <div class="cartao-grafico">
+        <div class="grafico" id="g-semanas"></div>
+        <div class="legenda-evolucao">
+          <span><i class="leg-barra"></i>${ano}</span>
+          <span><i class="leg-linha anterior"></i>${ano - 1}</span>
+        </div>
+      </div>
+    </section>`;
+}
+
+function desenharSemanas() {
+  const el = $("#g-semanas");
+  if (!el) return;
+  const hoje = new Date();
+  const ano = hoje.getFullYear();
+  const agora = semanasDoAno(ano), antes = semanasDoAno(ano - 1);
+  const iHoje = indiceSemana(hoje, ano);
+  const total = Math.max(53, indiceSemana(new Date(ano, 11, 31), ano) + 1);
+  const largura = Math.max(300, el.clientWidth || 800);
+  const altura = largura < 600 ? 240 : 300;
+  const m = { t: 28, r: 12, b: 26, l: 40 };
+  const w = largura - m.l - m.r, h = altura - m.t - m.b;
+  const maxV = Math.max(...agora.map(distValor), ...antes.map(distValor), 10);
+  const passo = [5, 10, 20, 25, 50, 100].find((p) => maxV / p <= 5) || 200;
+  const topo = Math.ceil(maxV / passo) * passo;
+  const y = (v) => m.t + h - (v / topo) * h;
+  const slot = w / total;
+  const x = (i) => m.l + i * slot;
+
+  let corpo = "";
+  for (let v = 0; v <= topo; v += passo) {
+    corpo += `<line class="grade" x1="${m.l}" x2="${largura - m.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`;
+    corpo += `<text x="${m.l - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${num(v)}</text>`;
+  }
+  // os meses embaixo, na semana em que cada um começa
+  for (let mes = 0; mes < 12; mes += largura < 600 ? 2 : 1) {
+    const i = indiceSemana(new Date(ano, mes, 1), ano);
+    corpo += `<text x="${(x(i) + slot / 2).toFixed(1)}" y="${altura - 6}" text-anchor="middle">${MESES_CURTOS[mes]}</text>`;
+  }
+  // este ano: barras até a semana de hoje
+  const inicio0 = inicioSemana(new Date(ano, 0, 1));
+  for (let i = 0; i <= Math.min(iHoje, total - 1); i++) {
+    const v = distValor(agora[i]);
+    const seg = new Date(inicio0.getTime() + i * SEMANA_MS + 12 * 3600e3);
+    const dica = `${t("Semana de {data}", { data: dataCurta(seg) })}\n${ano}: ${dist(agora[i])}\n${ano - 1}: ${dist(antes[i])}`;
+    const bw = Math.max(2, slot * 0.68);
+    const bx = x(i) + (slot - bw) / 2;
+    corpo += `<rect class="barra${i === iHoje ? " atual" : ""}" x="${bx.toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, y(0) - y(v)).toFixed(1)}" rx="1.5"/>`;
+    corpo += `<rect class="alvo-toque" x="${x(i).toFixed(1)}" y="${m.t}" width="${slot.toFixed(1)}" height="${h}" data-dica="${esc(dica)}"/>`;
+  }
+  // o ano anterior: uma linha em degraus, semana a semana, o ano inteiro
+  let d = "";
+  for (let i = 0; i < total; i++) {
+    const yy = y(distValor(antes[i])).toFixed(1);
+    d += i ? `H${x(i).toFixed(1)}V${yy}` : `M${x(0).toFixed(1)} ${yy}`;
+  }
+  d += `H${x(total).toFixed(1)}`;
+  corpo += `<path class="linha-anterior" d="${d}"/>`;
+  corpo += `<line class="eixo" x1="${m.l}" x2="${largura - m.r}" y1="${y(0)}" y2="${y(0)}"/>`;
+  corpo += `<text class="rotulo-unidade" x="${m.l - 6}" y="12" text-anchor="end">${rotuloDist()}</text>`;
+  el.innerHTML = `<svg width="${largura}" height="${altura}" viewBox="0 0 ${largura} ${altura}" role="img" aria-label="${esc(t("Distância de cada semana de {ano}, com a mesma semana de {antes}", { ano, antes: ano - 1 }))}">${corpo}</svg>`;
 }
 
 // ------------------------------------------------------------- recordes

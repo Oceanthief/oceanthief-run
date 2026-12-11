@@ -4414,3 +4414,54 @@ a.mais {
   font-size: clamp(1.3rem, 2.4vw, 1.9rem);
   line-height: 1.15;
 }
+
+/* ------------------------------------------------- Evolução: ano contra ano */
+.aa-faixa {
+  padding: 0.5rem 0 1.75rem;
+}
+
+.aa-faixa .variacao.abaixo {
+  color: var(--texto-3);
+}
+
+#g-semanas .barra {
+  fill: color-mix(in srgb, var(--destaque) 80%, var(--fundo));
+}
+
+#g-semanas .barra.atual {
+  fill: var(--destaque-tx);
+}
+
+#g-semanas .alvo-toque:hover {
+  fill: color-mix(in srgb, var(--texto) 6%, transparent);
+}
+
+.grafico .linha-anterior {
+  fill: none;
+  stroke: var(--texto-2);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+
+.grafico .rotulo-unidade {
+  font-size: 0.7rem;
+}
+
+.legenda-evolucao .leg-barra {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--destaque);
+  vertical-align: 0;
+}
+
+.legenda-evolucao .leg-linha.anterior {
+  background: var(--texto-2);
+}
+
+@media (min-width: 900px) {
+  .aa-faixa {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -1116,6 +1116,15 @@ const FRASES = {
   "{n} prova até agora": ["{n} race so far", "{n} carrera hasta ahora"],
   "{n} provas até agora": ["{n} races so far", "{n} carreras hasta ahora"],
   "Carregando as conquistas...": ["Loading achievements...", "Cargando los logros..."],
+  // ---------------------------------------------------------------- Ano contra ano
+  "Ano contra ano": ["Year over year", "Año contra año"],
+  "Cada semana de {ano} ao lado da mesma semana de {antes}.": ["Each week of {ano} next to the same week of {antes}.", "Cada semana de {ano} junto a la misma semana de {antes}."],
+  "Últimas 4 semanas": ["Last 4 weeks", "Últimas 4 semanas"],
+  "No ano até hoje": ["Year to date", "En el año hasta hoy"],
+  "igual a {ano}": ["same as {ano}", "igual que {ano}"],
+  "+{d} sobre {ano}": ["+{d} vs {ano}", "+{d} sobre {ano}"],
+  "−{d} sobre {ano}": ["−{d} vs {ano}", "−{d} sobre {ano}"],
+  "Distância de cada semana de {ano}, com a mesma semana de {antes}": ["Distance of each week of {ano}, with the same week of {antes}", "Distancia de cada semana de {ano}, con la misma semana de {antes}"],
 };
 
 const separar = (i) => Object.fromEntries(Object.entries(FRASES).map(([pt, versoes]) => [pt, versoes[i]]));
