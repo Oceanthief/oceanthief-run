@@ -787,6 +787,8 @@ const FRASES = {
   "Melhor km": ["Best km", "Mejor km"],
   "Dia": ["Day", "Día"],
   "Faltam": ["To go", "Faltan"],
+  "de": ["of", "de"],
+  "hoje": ["today", "hoy"],
   "100 km feitos. A moeda é sua.": ["100 km done. The coin is yours.", "100 km hechos. La moneda es tuya."],
   "Altitude máxima: {v}": ["Max elevation: {v}", "Altitud máxima: {v}"],
   "Altitude mínima: {v}": ["Min elevation: {v}", "Altitud mínima: {v}"],
