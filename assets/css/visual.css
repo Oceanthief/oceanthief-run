@@ -4024,34 +4024,98 @@ a.mais {
 }
 
 .fh-moeda {
-  display: grid;
-  place-content: center;
+  position: relative;
   justify-self: center;
-  gap: 0.2rem;
-  width: clamp(190px, 32vw, 240px);
+  width: clamp(200px, 34vw, 260px);
   aspect-ratio: 1;
-  padding: 0 1.4rem;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #f6dfb0, #c39552 48%, #7a5326 100%);
-  color: #2a1808;
-  text-align: center;
-  box-shadow: inset 0 0 0 7px rgba(42, 24, 8, 0.18), inset 0 0 0 11px rgba(255, 240, 210, 0.22), var(--sombra);
+  /* duas sombras: a de contato, curta e escura, e a de ambiente, larga e suave */
+  filter: drop-shadow(0 2px 2px rgba(40, 22, 4, 0.45)) drop-shadow(0 14px 18px rgba(20, 10, 2, 0.4)) drop-shadow(0 34px 40px rgba(20, 10, 2, 0.28));
+  transform: rotate(-8deg);
 }
 
-.fh-moeda span {
-  max-width: 11rem;
-  margin: 0 auto;
-  font-size: clamp(0.5rem, 1.5vw, 0.58rem);
+[data-tema="claro"] .fh-moeda {
+  filter: drop-shadow(0 2px 2px rgba(60, 34, 8, 0.35)) drop-shadow(0 12px 16px rgba(60, 34, 8, 0.22)) drop-shadow(0 30px 36px rgba(60, 34, 8, 0.16));
+}
+
+.fh-moeda svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* o reflexo da luz passando pelo metal, de tempos em tempos */
+.fh-moeda::after {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 248, 225, 0.55) 48%, rgba(255, 248, 225, 0.12) 54%, transparent 62%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  mix-blend-mode: soft-light;
+  animation: fh-reflexo 7s ease-in-out 1.2s infinite;
+  pointer-events: none;
+}
+
+@keyframes fh-reflexo {
+  0% { background-position: 130% 0; }
+  30%, 100% { background-position: -30% 0; }
+}
+
+.fhm-curva {
+  font-family: var(--sans);
+  font-size: 11.5px;
   font-weight: 800;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
+  fill: #4e300c;
+  /* gravado: luz embaixo, sombra em cima */
+  paint-order: stroke;
+  stroke: rgba(255, 240, 200, 0.45);
+  stroke-width: 0.6px;
 }
 
-.fh-moeda b {
+.fhm-curva.baixo {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+}
+
+.fhm-estrela {
+  font-size: 10px;
+  fill: #5a3810;
+  opacity: 0.8;
+}
+
+.fhm-num {
   font-family: var(--serifa);
-  font-weight: 400;
-  font-size: clamp(3.4rem, 8vw, 4.6rem);
-  line-height: 0.95;
+  font-size: 66px;
+  fill: url(#fhm-num);
+}
+
+.fhm-num.sombra {
+  fill: #4a2c0a;
+  opacity: 0.55;
+}
+
+.fhm-num.luz {
+  fill: #fff6da;
+  opacity: 0.75;
+}
+
+.fhm-km {
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  fill: #5a3810;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fh-moeda::after {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 .botao-fh {

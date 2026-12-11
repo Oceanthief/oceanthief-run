@@ -394,7 +394,7 @@ function secaoCaminho() {
 function secaoPremios(cfg) {
   return `
     <section class="secao secao-pagina fh-secao fh-premios" aria-labelledby="fh-premios">
-      <div class="fh-moeda" aria-hidden="true"><span>The Final Hundred</span><b>100</b><span>Earned · Never given</span></div>
+      <div class="fh-moeda" aria-hidden="true">${moeda()}</div>
       <div>
         <h2 id="fh-premios">${t("O que vem com os 100 km")}</h2>
         <ul class="fh-lista simples">
@@ -406,4 +406,52 @@ function secaoPremios(cfg) {
         ${cfg.link ? `<a class="botao-fh" href="${esc(cfg.link)}" target="_blank" rel="noopener">${t("Regulamento na página da DOPA")}</a>` : ""}
       </div>
     </section>`;
+}
+
+// A moeda, desenhada em SVG: borda serrilhada, aro em relevo, campo rebaixado, texto em curva
+// gravado no metal e o "100" em alto-relevo. O brilho que passa por cima fica no CSS (.fh-moeda::after).
+function moeda() {
+  const serrilha = Array.from({ length: 160 }, (_, i) => {
+    const a = (i / 160) * Math.PI * 2;
+    const c = Math.cos(a), s = Math.sin(a);
+    return `M${(120 + c * 113).toFixed(2)} ${(120 + s * 113).toFixed(2)}L${(120 + c * 119).toFixed(2)} ${(120 + s * 119).toFixed(2)}`;
+  }).join("");
+  const numero = (cls, dx, dy) => `<text class="${cls}" x="${120 + dx}" y="${139 + dy}" text-anchor="middle">100</text>`;
+  return `
+    <svg viewBox="0 0 240 240" role="presentation">
+      <defs>
+        <linearGradient id="fhm-borda" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f9e4ad"/><stop offset=".45" stop-color="#b8863a"/><stop offset="1" stop-color="#5c3a12"/>
+        </linearGradient>
+        <linearGradient id="fhm-aro" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff3cf"/><stop offset=".35" stop-color="#e2b866"/><stop offset=".7" stop-color="#a8762f"/><stop offset="1" stop-color="#6f4817"/>
+        </linearGradient>
+        <linearGradient id="fhm-campo" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#a87634"/><stop offset=".5" stop-color="#d9ac5c"/><stop offset="1" stop-color="#f0cf86"/>
+        </linearGradient>
+        <radialGradient id="fhm-luz" cx=".34" cy=".28" r=".75">
+          <stop offset="0" stop-color="#fff6dc" stop-opacity=".75"/><stop offset=".35" stop-color="#ffe9b0" stop-opacity=".18"/><stop offset="1" stop-color="#3a2208" stop-opacity=".28"/>
+        </radialGradient>
+        <linearGradient id="fhm-num" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff0c4"/><stop offset=".55" stop-color="#d7a552"/><stop offset="1" stop-color="#8a5b1f"/>
+        </linearGradient>
+        <path id="fhm-cima" d="M 120 120 m -82 0 a 82 82 0 0 1 164 0"/>
+        <path id="fhm-baixo" d="M 120 120 m -91 0 a 91 91 0 0 0 182 0"/>
+      </defs>
+      <circle cx="120" cy="120" r="119.5" fill="url(#fhm-borda)"/>
+      <path d="${serrilha}" stroke="#4a2c0c" stroke-opacity=".45" stroke-width="1.1"/>
+      <circle cx="120" cy="120" r="112" fill="url(#fhm-aro)"/>
+      <circle cx="120" cy="120" r="101" fill="url(#fhm-campo)"/>
+      <circle cx="120" cy="120" r="101" fill="none" stroke="#5a3810" stroke-opacity=".5" stroke-width="1.2"/>
+      <circle cx="120" cy="120" r="100" fill="url(#fhm-luz)"/>
+      <circle cx="120" cy="120" r="95" fill="none" stroke="#6b4413" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 5.2"/>
+      <text class="fhm-curva"><textPath href="#fhm-cima" startOffset="50%" text-anchor="middle">The Final Hundred</textPath></text>
+      <text class="fhm-curva baixo"><textPath href="#fhm-baixo" startOffset="50%" text-anchor="middle">Earned · Never given</textPath></text>
+      <text class="fhm-estrela" x="34" y="124" text-anchor="middle">✦</text>
+      <text class="fhm-estrela" x="206" y="124" text-anchor="middle">✦</text>
+      ${numero("fhm-num sombra", 1.4, 1.8)}${numero("fhm-num luz", -0.9, -0.9)}${numero("fhm-num", 0, 0)}
+      <line x1="96" y1="152" x2="144" y2="152" stroke="#6b4413" stroke-opacity=".6" stroke-width="1"/>
+      <line x1="96" y1="153" x2="144" y2="153" stroke="#fff3cf" stroke-opacity=".5" stroke-width="1"/>
+      <text class="fhm-km" x="120" y="171" text-anchor="middle">KM · 2026</text>
+    </svg>`;
 }

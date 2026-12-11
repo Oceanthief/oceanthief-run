@@ -1,0 +1,56 @@
+name: Lembrete do token do Worker
+
+# Todo dia confere a validade do token do GitHub guardado no Cloudflare Worker (config/avisos.json).
+# Faltando 3 dias ou menos, abre um aviso (issue) marcando o dono do repositório, e o GitHub manda
+# o aviso por e-mail. Não abre dois avisos iguais: enquanto um estiver aberto, fica quieto.
+on:
+  schedule:
+    - cron: "0 12 * * *" # 9h no horário de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Conferir a validade e avisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DONO: ${{ github.repository_owner }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, subprocess
+          vence = json.load(open("config/avisos.json", encoding="utf-8")).get("token_worker_vence") or ""
+          if not vence:
+              print("Sem data de validade em config/avisos.json; nada a fazer.")
+              raise SystemExit
+          hoje = (datetime.datetime.utcnow() - datetime.timedelta(hours=3)).date()
+          dias = (datetime.date.fromisoformat(vence) - hoje).days
+          print(f"O token vence em {vence}: faltam {dias} dias.")
+          if dias > 3:
+              raise SystemExit
+          titulo = "Token do Worker vence em breve: trocar para o site continuar se atualizando a cada treino"
+          abertas = subprocess.run(["gh", "issue", "list", "--state", "open", "--search", "Token do Worker vence in:title", "--json", "number"],
+                                   capture_output=True, text=True, check=True).stdout
+          if json.loads(abertas):
+              print("Já existe um aviso aberto.")
+              raise SystemExit
+          quando = "hoje" if dias == 0 else ("já venceu" if dias < 0 else f"em {dias} dia{'s' if dias > 1 else ''}")
+          dono = os.environ["DONO"]
+          corpo = f"""@{dono}, o token do GitHub que o Cloudflare Worker usa vence **{quando}** ({vence}). Depois disso o site só se atualiza nos horários fixos (6h, 13h e 21h), não mais a cada treino.
+
+          **Como trocar (uns 5 minutos):**
+
+          1. Em https://github.com/settings/personal-access-tokens/new crie um token *fine-grained*: em "Repository access" escolha só **{os.environ.get('GITHUB_REPOSITORY', 'o repositório do site')}**; em "Permissions → Repository permissions", **Contents: Read and write**. Anote a nova data de validade.
+          2. Em https://dash.cloudflare.com abra **Workers & Pages → strava-ponte → Settings → Variables and Secrets**, edite **GITHUB_TOKEN**, cole o token novo e salve (Deploy).
+          3. Teste: mude o título de uma atividade no Strava; em uns 3 minutos aparece uma rodada nova em Actions.
+          4. Troque a data em `config/avisos.json` (`token_worker_vence`) pela nova validade e feche este aviso.
+          """
+          subprocess.run(["gh", "issue", "create", "--title", titulo, "--body", "\n".join(l.strip() if not l.startswith("          ") else l[10:] for l in corpo.splitlines())], check=True)
+          print("Aviso aberto.")
+          PY
