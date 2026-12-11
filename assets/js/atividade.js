@@ -21,7 +21,7 @@ async function iniciar() {
     return;
   }
   P ||= {};
-  montarTopo({ nome: nomeTopo(S, P), plano: !!(PLANO?.semanas?.length && !PLANO.rascunho), saude: !!P.saude });
+  montarTopo({ nome: nomeTopo(S, P), plano: !!(PLANO?.semanas?.length && !PLANO.rascunho), saude: !!P.saude, final: !!P.final_hundred });
   montarRodape(S, P);
 
   const lista = prepararAtividades(S.atividades);

@@ -21,7 +21,7 @@ async function iniciar() {
   CORRIDAS = A.filter((a) => a.grupo === "corrida").sort((x, y) => x.data - y.data);
   porId = new Map(A.map((a) => [a.id, a]));
   document.title = t("Evolução: {nome}", { nome: nomeSite(S, P) });
-  montarTopo({ nome: nomeTopo(S, P), pagina: "evolucao", plano: PL?.semanas?.length > 0, saude: !!P.saude });
+  montarTopo({ nome: nomeTopo(S, P), pagina: "evolucao", plano: PL?.semanas?.length > 0, saude: !!P.saude, final: !!P.final_hundred });
   montarRodape(S, P);
   if (!CORRIDAS.length) {
     $("#evolucao").innerHTML = `<p class="vazio">${t("Nenhum treino ainda")}</p>`;

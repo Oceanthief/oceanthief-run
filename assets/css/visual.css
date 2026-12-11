@@ -3383,3 +3383,726 @@ a.mais {
   background: var(--destaque);
   color: var(--sobre-destaque);
 }
+
+/* ================================================== The Final Hundred (final-hundred.html) */
+.fh-aviso-teste {
+  margin: 1.25rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 3px solid var(--frio);
+  border-radius: 6px;
+  background: var(--painel);
+  font-size: 0.85rem;
+  color: var(--texto-2);
+}
+
+.fh-capa {
+  display: grid;
+  gap: clamp(2rem, 5vw, 3.5rem);
+  align-items: center;
+  padding-top: clamp(2.5rem, 7vw, 5rem);
+}
+
+@media (min-width: 900px) {
+  .fh-capa {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+
+.fh-selo,
+.fh-rotulo {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--texto-3);
+}
+
+.fh-selo {
+  color: var(--destaque-tx);
+}
+
+.fh-capa h1 {
+  margin: 0.9rem 0 0;
+  font-family: var(--serifa);
+  font-weight: 400;
+  font-size: clamp(3.4rem, 10vw, 7rem);
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.fh-capa h1 .cor {
+  display: block;
+  color: var(--destaque-tx);
+}
+
+.fh-lede {
+  max-width: 34ch;
+  margin: 1.5rem 0 0;
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  line-height: 1.5;
+  color: var(--texto-2);
+}
+
+.fh-mote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin: 1.5rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--texto-2);
+}
+
+.fh-mote .meio {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--destaque-tx);
+}
+
+.fh-mote .meio::after {
+  content: "";
+  width: 3.5rem;
+  height: 1px;
+  background: currentColor;
+}
+
+/* o número de peito: papel creme, faixa da cor do site, quatro alfinetes */
+.fh-peito {
+  --papel: #f3e8d6;
+  --tinta: #190c07;
+  position: relative;
+  justify-self: center;
+  width: min(100%, 24rem);
+  padding: 2.6rem 1.6rem 1.3rem;
+  border-radius: 14px;
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: var(--sombra), 0 1px 0 rgba(0, 0, 0, 0.08);
+  transform: rotate(-2.5deg);
+  overflow: hidden;
+}
+
+[data-tema="claro"] .fh-peito {
+  --papel: #fffaf1;
+  border: 1px solid var(--linha);
+}
+
+.fh-peito::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.9rem;
+  background: var(--destaque);
+}
+
+.fh-peito .pino {
+  position: absolute;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--fundo);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.fh-peito .pino:nth-of-type(1) { top: 1.5rem; left: 0.9rem; }
+.fh-peito .pino:nth-of-type(2) { top: 1.5rem; right: 0.9rem; }
+.fh-peito .pino:nth-of-type(3) { bottom: 0.9rem; left: 0.9rem; }
+.fh-peito .pino:nth-of-type(4) { bottom: 0.9rem; right: 0.9rem; }
+
+.fh-peito-topo {
+  margin: 0;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.fh-peito strong {
+  display: block;
+  margin: 0.4rem 0 0.6rem;
+  text-align: center;
+  font-family: var(--serifa);
+  font-weight: 400;
+  font-size: clamp(6.5rem, 26vw, 10rem);
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+}
+
+.fh-peito-pe {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 1rem;
+  padding-top: 0.7rem;
+  border-top: 2px solid var(--tinta);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* o painel do momento: contagem, total e a estrada até o 100 */
+.fh-painel {
+  margin-top: clamp(2.5rem, 6vw, 4rem);
+  padding: clamp(1.25rem, 3.5vw, 2.25rem);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--painel);
+}
+
+.fh-painel-topo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.25rem 2rem;
+}
+
+.fh-relogio {
+  margin-top: 0.6rem;
+  font-size: clamp(2.6rem, 8vw, 4.2rem);
+}
+
+.fh-termina .relogio {
+  margin-top: 0.4rem;
+  font-size: 1.6rem;
+}
+
+.fh-sub {
+  margin: 0.6rem 0 0;
+  color: var(--texto-2);
+}
+
+.fh-total {
+  margin: 0.3rem 0 0;
+  font-family: var(--serifa);
+  font-size: clamp(4.2rem, 15vw, 8rem);
+  line-height: 0.9;
+}
+
+.fh-total small {
+  margin-left: 0.6rem;
+  font-family: var(--sans);
+  font-size: clamp(1rem, 2.4vw, 1.35rem);
+  font-weight: 600;
+  color: var(--texto-3);
+}
+
+.fh-estrada {
+  position: relative;
+  margin: 2.4rem 0.5rem 2rem;
+}
+
+.fh-trilho {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--linha);
+  overflow: hidden;
+}
+
+.fh-trilho i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--destaque), var(--destaque-tx));
+  animation: fh-encher 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: left;
+}
+
+@keyframes fh-encher {
+  from { transform: scaleX(0); }
+}
+
+.fh-corredor {
+  position: absolute;
+  top: -7px;
+  width: 24px;
+  height: 24px;
+  border: 4px solid var(--painel);
+  border-radius: 50%;
+  background: var(--texto);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--destaque) 40%, transparent);
+  transform: translateX(-50%);
+}
+
+.fh-marco,
+.fh-plano {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.fh-marco {
+  top: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--linha-forte);
+  border-radius: 50%;
+  background: var(--painel);
+}
+
+.fh-marco.feito {
+  border-color: var(--sobre-destaque);
+  background: var(--sobre-destaque);
+}
+
+.fh-marco.recorde {
+  border-color: var(--pr);
+}
+
+.fh-plano {
+  top: -8px;
+  width: 2px;
+  height: 26px;
+  border-radius: 2px;
+  background: var(--texto-2);
+}
+
+.fh-marcas {
+  position: relative;
+  height: 1.3rem;
+  margin-top: 0.6rem;
+}
+
+.fh-marca {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.fh-marca b {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--texto-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.fh-marca.forte b {
+  color: var(--texto-2);
+  font-weight: 800;
+}
+
+.fh-frase {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--texto-2);
+  line-height: 1.55;
+}
+
+.fh-frase strong {
+  color: var(--texto);
+}
+
+.fh-conquista {
+  border-color: var(--destaque);
+  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--destaque) 22%, var(--painel)), var(--painel) 60%);
+}
+
+.fh-earned {
+  margin: 0.4rem 0 0;
+  font-family: var(--serifa);
+  font-weight: 400;
+  font-size: clamp(4.2rem, 16vw, 9rem);
+  line-height: 0.9;
+  color: var(--destaque-tx);
+}
+
+.fh-faixa {
+  padding-top: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+/* a semana, dia a dia */
+.fh-semana {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fh-dia {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.fh-dia-nome {
+  display: grid;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.fh-dia-nome b {
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fh-dia-nome span {
+  font-size: 0.8rem;
+  color: var(--texto-3);
+}
+
+.fh-dia.hoje .fh-dia-nome b {
+  color: var(--destaque-tx);
+}
+
+.fh-dia.hoje .fh-dia-nome b::after {
+  content: " ●";
+  font-size: 0.6rem;
+  vertical-align: middle;
+}
+
+.fh-dia-barra {
+  position: relative;
+  height: 14px;
+}
+
+.fh-dia-barra i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+}
+
+.fh-dia-barra .plano {
+  border: 1.5px dashed var(--linha-forte);
+}
+
+.fh-dia-barra .feito {
+  background: var(--destaque);
+}
+
+.fh-dia-barra .feito.bateu {
+  background: var(--destaque-tx);
+}
+
+.fh-dia-km {
+  display: grid;
+  margin: 0;
+  text-align: right;
+  line-height: 1.2;
+}
+
+.fh-dia-km b {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fh-dia-km span {
+  font-size: 0.8rem;
+  color: var(--texto-3);
+}
+
+.fh-dia.futuro .fh-dia-nome,
+.fh-dia.futuro .fh-dia-km {
+  opacity: 0.75;
+}
+
+.fh-dia-corridas {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+}
+
+.fh-dia-corridas a {
+  font-size: 0.82rem;
+  color: var(--texto-2);
+}
+
+/* marcos */
+.fh-marcos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fh-marco-item {
+  display: grid;
+  align-content: space-between;
+  gap: 1.2rem;
+  min-height: 9rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px dashed var(--linha-forte);
+  border-radius: var(--raio-p);
+  color: var(--texto-3);
+}
+
+.fh-marco-item.feito {
+  border: 1px solid var(--destaque);
+  background: var(--painel);
+  color: var(--texto);
+}
+
+.fh-marco-item.final.feito {
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+.fh-marco-km {
+  font-family: var(--serifa);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.fh-marco-km small {
+  margin-left: 0.3rem;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.fh-marco-nome {
+  margin: 0;
+  font-weight: 700;
+}
+
+.fh-marco-quando {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+}
+
+.fh-marco-item.feito .fh-marco-quando a {
+  color: inherit;
+}
+
+/* regras e caminho */
+@media (min-width: 900px) {
+  .fh-duas {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: clamp(2rem, 5vw, 4rem);
+  }
+}
+
+.fh-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fh-lista li {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--linha);
+  color: var(--texto-2);
+}
+
+.fh-lista li.ok {
+  color: var(--texto);
+}
+
+.fh-check {
+  position: relative;
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-top: 0.05rem;
+  border: 2px solid var(--linha-forte);
+  border-radius: 50%;
+}
+
+.fh-lista li.ok .fh-check {
+  border-color: var(--destaque);
+  background: var(--destaque);
+}
+
+.fh-lista li.ok .fh-check::after {
+  content: "";
+  position: absolute;
+  left: 0.36rem;
+  top: 0.16rem;
+  width: 0.3rem;
+  height: 0.6rem;
+  border: solid var(--sobre-destaque);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.fh-lista.simples li::before {
+  content: "";
+  flex: none;
+  width: 0.9rem;
+  height: 1px;
+  margin-top: 0.75rem;
+  background: var(--destaque-tx);
+}
+
+.fh-linha {
+  margin: 0;
+  padding: 0 0 0 1.4rem;
+  border-left: 2px solid var(--linha);
+  list-style: none;
+}
+
+.fh-linha li {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0;
+}
+
+.fh-linha li::before {
+  content: "";
+  position: absolute;
+  left: calc(-1.4rem - 7px);
+  top: 0.85rem;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--linha-forte);
+  border-radius: 50%;
+  background: var(--fundo);
+}
+
+.fh-linha li.passou {
+  opacity: 0.55;
+}
+
+.fh-linha li.passou::before {
+  background: var(--linha-forte);
+}
+
+.fh-linha li.hoje::before {
+  border-color: var(--destaque);
+  background: var(--destaque);
+}
+
+.fh-linha b {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--destaque-tx);
+}
+
+/* o que vem com os 100 km */
+.fh-premios {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+}
+
+@media (min-width: 720px) {
+  .fh-premios {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: clamp(2rem, 6vw, 5rem);
+  }
+}
+
+.fh-premios h2 {
+  margin: 0 0 1rem;
+}
+
+.fh-premios .fh-frase {
+  margin-top: 1.25rem;
+  font-family: var(--serifa);
+  font-size: 1.5rem;
+  color: var(--texto);
+}
+
+.fh-moeda {
+  display: grid;
+  place-content: center;
+  justify-self: center;
+  gap: 0.2rem;
+  width: clamp(190px, 32vw, 240px);
+  aspect-ratio: 1;
+  padding: 0 1.4rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #f6dfb0, #c39552 48%, #7a5326 100%);
+  color: #2a1808;
+  text-align: center;
+  box-shadow: inset 0 0 0 7px rgba(42, 24, 8, 0.18), inset 0 0 0 11px rgba(255, 240, 210, 0.22), var(--sombra);
+}
+
+.fh-moeda span {
+  max-width: 11rem;
+  margin: 0 auto;
+  font-size: clamp(0.5rem, 1.5vw, 0.58rem);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.fh-moeda b {
+  font-family: var(--serifa);
+  font-weight: 400;
+  font-size: clamp(3.4rem, 8vw, 4.6rem);
+  line-height: 0.95;
+}
+
+.botao-fh {
+  display: inline-block;
+  margin-top: 1.5rem;
+  padding: 0.8rem 1.3rem;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  color: var(--texto);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.botao-fh:hover {
+  border-color: var(--destaque);
+  color: var(--destaque-tx);
+}
+
+/* o cartão na abertura da página principal */
+.fh-capa-valor {
+  margin: 0 0 0.7rem;
+  font-family: var(--serifa);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.fh-capa-valor small {
+  margin-left: 0.5rem;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.fh-mini {
+  height: 6px;
+  margin-bottom: 0.2rem;
+  border-radius: 999px;
+  background: rgba(243, 232, 214, 0.2);
+  overflow: hidden;
+}
+
+.fh-mini i {
+  display: block;
+  height: 100%;
+  background: #db7444;
+}
+
+@media (max-width: 599px) {
+  .fh-dia {
+    grid-template-columns: 3.6rem minmax(0, 1fr) 5.4rem;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .fh-peito {
+    width: min(100%, 20rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fh-trilho i {
+    animation: none;
+  }
+}

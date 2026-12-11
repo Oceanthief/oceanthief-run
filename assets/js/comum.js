@@ -539,8 +539,9 @@ const NOMES_IDIOMA = { pt: "Português", en: "English", es: "Español" };
 
 // O cabeçalho: as páginas do site, um botão "Seções" (na página que tem seções) e um só botão de
 // preferências (idioma, km/mi e tema). Em telas estreitas, páginas e seções ficam no botão "Menu".
-// O Plano só entra na lista quando o plano está publicado; a Saúde, quando "saude": true no perfil.json.
-export function montarTopo({ nome, secoes = [], pagina = "", plano = false, saude = false }) {
+// O Plano só entra na lista quando o plano está publicado; a Saúde, quando "saude": true no perfil.json;
+// o Final Hundred, quando o perfil.json tem "final_hundred".
+export function montarTopo({ nome, secoes = [], pagina = "", plano = false, saude = false, final = false }) {
   const paginas = [
     ["./", t("Início"), "inicio"],
     ["provas.html", t("Provas"), "provas"],
@@ -548,6 +549,8 @@ export function montarTopo({ nome, secoes = [], pagina = "", plano = false, saud
     ["pontos.html", t("O ano em pontos"), "pontos"],
     ...(plano ? [["plano.html", t("Plano"), "plano"]] : []),
     ...(saude || pagina === "saude" ? [["saude.html", t("Saúde"), "saude"]] : []),
+    // o desafio de dezembro de 2026 (final_hundred no perfil.json)
+    ...(final || pagina === "final" ? [["final-hundred.html", "Final Hundred", "final"]] : []),
   ];
   const linkPagina = ([href, txt, id]) => `<a href="${href}"${id === pagina ? ' aria-current="page"' : ""}>${esc(txt)}</a>`;
   const topo = $(".topo");
@@ -718,3 +721,32 @@ addEventListener("resize", () => {
 });
 
 export const reduzirMovimento = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+// ------------------------------------------------------ tela de carregamento
+// A tela (no começo de cada HTML) sai quando o aviso "Carregando..." da página ([data-carregando]) some,
+// ou seja, quando o conteúdo ou uma mensagem de erro toma o lugar dele. Na abertura, espera também a foto.
+export function esconderCarregando() {
+  const tela = document.getElementById("carregando");
+  if (!tela || tela.classList.contains("saiu")) return;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      tela.classList.add("saiu");
+      setTimeout(() => tela.remove(), 700);
+    }),
+  );
+}
+
+(function vigiarCarregando() {
+  if (!document.getElementById("carregando")) return;
+  const pronto = () => !document.querySelector("[data-carregando]");
+  const sair = async () => {
+    obs.disconnect();
+    // a foto da abertura já vem pedida no <head>; espera ela, mas no máximo 1,5 s
+    const foto = document.querySelector(".abertura img");
+    if (foto?.decode) await Promise.race([foto.decode().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+    esconderCarregando();
+  };
+  const obs = new MutationObserver(() => pronto() && sair());
+  obs.observe(document.body, { childList: true, subtree: true });
+  if (pronto()) sair();
+})();

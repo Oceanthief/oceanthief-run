@@ -1,0 +1,403 @@
+// The Final Hundred: 100 km de corrida em 7 dias (de segunda a domingo), o desafio de fim de ano da DOPA.
+// Os dados do desafio ficam em "final_hundred" no perfil.json; os km vêm sozinhos do Strava.
+//
+// Para ver a página em outros momentos (só no navegador, nada muda no site):
+//   ?agora=2026-12-17T15:00   finge que agora é esse momento
+//   ?semana=2026-10-26        usa outra semana (uma segunda-feira) no lugar da do desafio, com treinos de verdade
+import {
+  $, carregarTudo, chaveDia, contagemRegressiva, dataCurta, DIAS_CURTOS, DIAS_LONGOS, esc, hora, iniciarDicas, inicioSemana,
+  linkTreino, montarRodape, montarTopo, nomeSite, nomeTopo, num, num1, plural, t,
+} from "./comum.js";
+
+// valem corridas de rua, trilha, pista e esteira (com relógio); caminhadas e atividades inseridas à mão, não
+const VALEM = new Set(["Run", "TrailRun", "VirtualRun"]);
+const FUSO = "-03:00";
+
+const km = (m) => num1(m / 1000);
+const kmTexto = (m) => `${km(m)} km`;
+
+function somarDias(d, n) {
+  const x = new Date(d);
+  x.setDate(x.getDate() + n);
+  return x;
+}
+
+function ritmoKm(metros, segundos) {
+  if (!metros || !segundos) return "–";
+  const s = Math.round(segundos / (metros / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} /km`;
+}
+
+function tempoTexto(s) {
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  return h ? `${h} h ${String(m).padStart(2, "0")}` : `${m} min`;
+}
+
+// Tudo o que a página e o cartão da abertura precisam saber, calculado de uma vez.
+export function estadoDesafio(cfg, atividades, agoraReal = new Date()) {
+  const q = new URLSearchParams(location.search);
+  let inicioTxt = cfg.inicio;
+  let fimTxt = cfg.fim;
+  const semanaTeste = q.get("semana");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(semanaTeste || "")) {
+    inicioTxt = semanaTeste;
+    fimTxt = chaveDia(somarDias(new Date(`${semanaTeste}T12:00`), 6));
+  }
+  const inicio = new Date(`${inicioTxt}T00:00:00${FUSO}`);
+  const fim = new Date(`${fimTxt}T23:59:59${FUSO}`);
+  const agoraParam = q.get("agora") ? new Date(q.get("agora")) : null;
+  const agora = agoraParam && !isNaN(agoraParam) ? agoraParam : semanaTeste ? new Date(`${fimTxt}T22:00`) : agoraReal;
+  const meta = (cfg.meta_km || 100) * 1000;
+  const plano = (cfg.plano_km || []).map((x) => (Number(x) || 0) * 1000);
+
+  const vale = (a) => VALEM.has(a.t) && !a.ma && a.m > 0;
+  const corridas = atividades.filter((a) => vale(a) && a.dia >= inicioTxt && a.dia <= fimTxt && a.data <= agora).sort((x, y) => x.data - y.data);
+
+  const dias = Array.from({ length: 7 }, (_, i) => {
+    const data = somarDias(new Date(`${inicioTxt}T12:00`), i);
+    const chave = chaveDia(data);
+    const doDia = corridas.filter((a) => a.dia === chave);
+    return { i, data, chave, plano: plano[i] || 0, m: doDia.reduce((s, a) => s + a.m, 0), corridas: doDia };
+  });
+
+  const total = corridas.reduce((s, a) => s + a.m, 0);
+  const segundos = corridas.reduce((s, a) => s + (a.s || 0), 0);
+  const fase = agora < inicio ? "antes" : agora <= fim ? "durante" : "depois";
+  const hoje = chaveDia(agora);
+  const hojeIdx = fase === "durante" ? Math.max(0, dias.findIndex((d) => d.chave === hoje)) : fase === "depois" ? 7 : -1;
+
+  // a maior semana (de segunda a domingo) antes do desafio: a régua do "nunca fiz isso"
+  const porSemana = new Map();
+  for (const a of atividades) {
+    if (!vale(a) || a.dia >= inicioTxt) continue;
+    const k = chaveDia(inicioSemana(a.data));
+    porSemana.set(k, (porSemana.get(k) || 0) + a.m);
+  }
+  let recorde = null;
+  for (const [k, m] of porSemana) if (!recorde || m > recorde.m) recorde = { m, inicio: new Date(`${k}T12:00`) };
+  const maiorCorrida = atividades.filter((a) => vale(a) && a.dia < inicioTxt).reduce((x, a) => (a.m > (x?.m || 0) ? a : x), null);
+
+  // os marcos, cada um com a corrida que passou dele
+  const alvos = [
+    { m: meta * 0.25, rotulo: t("Primeiro quarto") },
+    { m: meta * 0.5, rotulo: t("Metade do caminho") },
+    { m: meta * 0.75, rotulo: t("Três quartos") },
+    { m: meta, rotulo: t("Os 100 km"), final: true },
+  ];
+  if (recorde && recorde.m > meta * 0.3 && recorde.m < meta * 0.97) alvos.push({ m: recorde.m, rotulo: t("Passar a maior semana da vida"), recorde: true });
+  alvos.sort((x, y) => x.m - y.m);
+  let soma = 0;
+  const cruzou = new Map();
+  for (const a of corridas) {
+    const antes = soma;
+    soma += a.m;
+    for (const alvo of alvos) if (antes < alvo.m && soma >= alvo.m) cruzou.set(alvo, a);
+  }
+  const marcos = alvos.map((alvo) => ({ ...alvo, corrida: cruzou.get(alvo) || null }));
+
+  const planoAteHoje = fase === "durante" ? plano.slice(0, hojeIdx + 1).reduce((s, x) => s + x, 0) : fase === "depois" ? meta : 0;
+  const diasRestantes = fase === "durante" ? 7 - hojeIdx : 0;
+  const falta = Math.max(0, meta - total);
+
+  return {
+    cfg, inicio, fim, agora, fase, meta, total, segundos, corridas, dias, hojeIdx, recorde, maiorCorrida, marcos,
+    planoAteHoje, diasRestantes, falta, concluido: total >= meta, chegada: cruzou.get(alvos.find((a) => a.final)) || null,
+    teste: !!(semanaTeste || agoraParam),
+  };
+}
+
+// ----------------------------------------------------------- cartão da abertura (página principal)
+// Do momento da inscrição até 3 dias depois do fim, o desafio toma o lugar da "Próxima prova".
+export function cartaoCapa(cfg, atividades) {
+  const E = estadoDesafio(cfg, atividades);
+  if (E.agora > somarDias(E.fim, 3)) return null;
+  const pct = Math.min(100, (E.total / E.meta) * 100);
+  const barra = `<div class="fh-mini" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+  let meio;
+  if (E.fase === "antes") meio = `<div class="relogio" id="relogio-fh"></div>`;
+  else if (E.concluido) meio = `<p class="fh-capa-valor">Earned.<small>${esc(kmTexto(E.total))}</small></p>${barra}`;
+  else meio = `<p class="fh-capa-valor">${esc(km(E.total))}<small>${esc(t("de {n} km", { n: num(E.meta / 1000) }))}</small></p>${barra}`;
+  const rotulo =
+    E.fase === "antes" ? t("Largada em") : E.fase === "durante" ? t("Dia {n} de 7", { n: E.hojeIdx + 1 }) : E.concluido ? t("Desafio cumprido") : t("Desafio encerrado");
+  return {
+    html: `<a class="contagem fh-contagem" href="final-hundred.html"><p>The Final Hundred · #${esc(cfg.numero || "")} · ${esc(rotulo)}</p><strong>${esc(t("100 km em 7 dias"))}</strong>${meio}<span class="ver">${t("Acompanhar o desafio")}</span></a>`,
+    iniciar: () => E.fase === "antes" && contagemRegressiva($("#relogio-fh"), E.inicio),
+  };
+}
+
+// ------------------------------------------------------------------ a página
+let S, P, E;
+
+if (document.getElementById("final-hundred")) iniciar();
+
+async function iniciar() {
+  try {
+    ({ site: S, perfil: P } = await carregarTudo());
+  } catch (erro) {
+    $("#final-hundred").innerHTML = `<p class="vazio">${esc(erro.message)}</p>`;
+    return;
+  }
+  document.title = `The Final Hundred #${P.final_hundred?.numero || ""}: ${nomeSite(S, P)}`;
+  montarTopo({ nome: nomeTopo(S, P), pagina: "final", saude: !!P.saude, final: true });
+  montarRodape(S, P);
+  if (!P.final_hundred) {
+    $("#final-hundred").innerHTML = `<p class="vazio">${t("Nenhum desafio cadastrado.")}</p>`;
+    return;
+  }
+  desenhar();
+  iniciarDicas();
+  // de hora em hora a fase pode mudar (largada, novo dia, chegada): redesenha sem recarregar
+  setInterval(desenhar, 60 * 60 * 1000);
+}
+
+function desenhar() {
+  E = estadoDesafio(P.final_hundred, S.atividades);
+  const cfg = E.cfg;
+  $("#final-hundred").innerHTML = `
+    ${E.teste ? `<p class="fh-aviso-teste">${t("Prévia: a página está mostrando outra data ou outra semana (endereço com ?agora= ou ?semana=).")}</p>` : ""}
+    ${capa(cfg)}
+    ${painel()}
+    ${faixa()}
+    ${E.fase !== "antes" ? secaoDias() : secaoPlano()}
+    ${secaoMarcos()}
+    <div class="fh-duas">
+      ${secaoRegras(cfg)}
+      ${secaoCaminho()}
+    </div>
+    ${secaoPremios(cfg)}`;
+  // numa prévia (?agora= ou ?semana=) o relógio de verdade não faz sentido
+  if (E.fase === "antes" && !E.teste) contagemRegressiva($("#fh-relogio"), E.inicio);
+  if (E.fase === "durante" && !E.teste) contagemRegressiva($("#fh-relogio"), E.fim);
+}
+
+function capa(cfg) {
+  const ini = E.inicio, fim = E.fim;
+  const periodo = `${ini.getDate()}–${fim.getDate()}.${String(fim.getMonth() + 1).padStart(2, "0")}`;
+  return `
+    <header class="fh-capa">
+      <div class="fh-capa-texto">
+        <p class="fh-selo">The Final Hundred · ${fim.getFullYear()}</p>
+        <h1>The Final <span class="cor">Hundred</span></h1>
+        <p class="fh-lede">${esc(t("Cem quilômetros em sete dias. De segunda a domingo, a última semana inteira do ano vai ser a maior delas."))}</p>
+        <p class="fh-mote" lang="en"><span>Earned.</span><span class="meio">Never given.</span></p>
+      </div>
+      <div class="fh-peito" role="img" aria-label="${esc(t("Número de peito {n}", { n: cfg.numero }))}">
+        <i class="pino"></i><i class="pino"></i><i class="pino"></i><i class="pino"></i>
+        <p class="fh-peito-topo">The Final Hundred</p>
+        <strong>${esc(cfg.numero)}</strong>
+        <p class="fh-peito-pe"><span>${esc(periodo)}</span><span>100 km</span></p>
+      </div>
+    </header>`;
+}
+
+function estrada() {
+  const pct = (m) => Math.min(100, (m / E.meta) * 100).toFixed(2);
+  const marcas = Array.from({ length: 11 }, (_, i) => `<span class="fh-marca${i % 5 === 0 ? " forte" : ""}" style="left:${i * 10}%"><b>${i * 10}</b></span>`).join("");
+  const marcos = E.marcos
+    .filter((x) => !x.final)
+    .map((x) => `<span class="fh-marco${x.corrida ? " feito" : ""}${x.recorde ? " recorde" : ""}" style="left:${pct(x.m)}%" data-dica="${esc(`${x.rotulo}: ${kmTexto(x.m)}`)}" tabindex="0"></span>`)
+    .join("");
+  const plano = E.fase === "durante" && E.planoAteHoje ? `<span class="fh-plano" style="left:${pct(E.planoAteHoje)}%" data-dica="${esc(t("Plano até o fim de hoje: {km}", { km: kmTexto(E.planoAteHoje) }))}" tabindex="0"></span>` : "";
+  return `
+    <div class="fh-estrada" role="img" aria-label="${esc(t("{feito} de {meta} km", { feito: km(E.total), meta: num(E.meta / 1000) }))}">
+      <div class="fh-trilho"><i style="width:${pct(E.total)}%"></i></div>
+      ${marcos}${plano}
+      <span class="fh-corredor" style="left:${pct(E.total)}%" aria-hidden="true"></span>
+      <div class="fh-marcas" aria-hidden="true">${marcas}</div>
+    </div>`;
+}
+
+function painel() {
+  if (E.fase === "antes") {
+    const rec = E.recorde;
+    return `
+      <section class="fh-painel" aria-labelledby="fh-painel-titulo">
+        <div class="fh-painel-topo">
+          <div>
+            <p class="fh-rotulo" id="fh-painel-titulo">${t("Largada em")}</p>
+            <div class="relogio fh-relogio" id="fh-relogio"></div>
+            <p class="fh-sub">${esc(t("Segunda-feira, {data}, à meia-noite. Termina no domingo, {fim}, às 23h59.", { data: dataCurta(E.inicio), fim: dataCurta(E.fim) }))}</p>
+          </div>
+        </div>
+        ${estrada()}
+        ${rec ? `<p class="fh-frase">${esc(t("A maior semana até hoje teve {km}, a partir de {data}. Esta precisa de {falta} a mais.", { km: kmTexto(rec.m), data: dataCurta(rec.inicio), falta: kmTexto(Math.max(0, E.meta - rec.m)) }))}</p>` : ""}
+      </section>`;
+  }
+  if (E.fase === "durante") {
+    const dif = E.total - E.planoAteHoje;
+    const ritmoPlano = Math.abs(dif) < 500 ? t("No ritmo do plano.") : dif > 0 ? t("{km} à frente do plano.", { km: kmTexto(dif) }) : t("{km} atrás do plano.", { km: kmTexto(-dif) });
+    const precisa = E.concluido
+      ? t("Os 100 km já estão no Strava. Agora é o story da chegada.")
+      : t("Faltam {falta} em {dias}: {media} por dia.", { falta: kmTexto(E.falta), dias: plural(E.diasRestantes, "{n} dia", "{n} dias"), media: kmTexto(E.falta / E.diasRestantes) });
+    return `
+      <section class="fh-painel" aria-labelledby="fh-painel-titulo">
+        <div class="fh-painel-topo">
+          <div>
+            <p class="fh-rotulo" id="fh-painel-titulo">${esc(t("Dia {n} de 7", { n: E.hojeIdx + 1 }))} · ${esc(DIAS_LONGOS[E.hojeIdx] || "")}</p>
+            <p class="fh-total">${esc(km(E.total))}<small>/ ${num(E.meta / 1000)} km</small></p>
+          </div>
+          <div class="fh-termina"${E.teste ? " hidden" : ""}>
+            <p class="fh-rotulo">${t("Termina em")}</p>
+            <div class="relogio" id="fh-relogio"></div>
+          </div>
+        </div>
+        ${estrada()}
+        <p class="fh-frase"><strong>${esc(precisa)}</strong> ${E.concluido ? "" : esc(ritmoPlano)}</p>
+      </section>`;
+  }
+  // depois
+  const fimTxt = E.chegada ? t("Os 100 km fecharam {quando}.", { quando: `${DIAS_LONGOS[E.dias.findIndex((d) => d.chave === E.chegada.dia)] || dataCurta(E.chegada.data)}, ${hora(E.chegada.data)}` }) : "";
+  return E.concluido
+    ? `
+      <section class="fh-painel fh-conquista" aria-labelledby="fh-painel-titulo">
+        <p class="fh-rotulo">${t("Desafio cumprido")}</p>
+        <h2 class="fh-earned" id="fh-painel-titulo">Earned.</h2>
+        <p class="fh-total">${esc(km(E.total))}<small>km ${t("em 7 dias")}</small></p>
+        ${estrada()}
+        <p class="fh-frase">${esc(fimTxt)} ${esc(t("Moeda e adesivo KM 100 chegam em janeiro."))}</p>
+      </section>`
+    : `
+      <section class="fh-painel" aria-labelledby="fh-painel-titulo">
+        <p class="fh-rotulo" id="fh-painel-titulo">${t("Desafio encerrado")}</p>
+        <p class="fh-total">${esc(km(E.total))}<small>/ ${num(E.meta / 1000)} km</small></p>
+        ${estrada()}
+        <p class="fh-frase">${esc(E.recorde && E.total > E.recorde.m ? t("Não deu os 100, mas foi a maior semana de todas: {km} a mais que o recorde anterior.", { km: kmTexto(E.total - E.recorde.m) }) : t("Faltaram {km}. Fica a semana, e fica a próxima tentativa.", { km: kmTexto(E.falta) }))}</p>
+      </section>`;
+}
+
+function faixa() {
+  const itens =
+    E.fase === "antes"
+      ? [
+          [t("A meta"), "100 km"],
+          [t("Média por dia"), kmTexto(E.meta / 7)],
+          [t("Maior semana até hoje"), E.recorde ? kmTexto(E.recorde.m) : "–"],
+          [t("Maior corrida até hoje"), E.maiorCorrida ? kmTexto(E.maiorCorrida.m) : "–"],
+        ]
+      : [
+          [t("Corridas"), num(E.corridas.length)],
+          [t("Tempo correndo"), tempoTexto(E.segundos)],
+          [t("Ritmo médio"), ritmoKm(E.total, E.segundos)],
+          [t("Maior corrida da semana"), E.corridas.length ? kmTexto(Math.max(...E.corridas.map((a) => a.m))) : "–"],
+        ];
+  return `<dl class="faixa-numeros faixa-pagina fh-faixa">${itens.map(([dt, dd]) => `<div class="num-capa"><dt class="rotulo">${esc(dt)}</dt><dd class="valor">${esc(dd)}</dd></div>`).join("")}</dl>`;
+}
+
+// a semana, dia a dia: o plano (contorno) e o que foi corrido (cheio)
+function linhasDias(mostrarFeito) {
+  const escala = Math.max(...E.dias.map((d) => Math.max(d.plano, d.m)), 1);
+  return E.dias
+    .map((d) => {
+      const estado = d.i < E.hojeIdx ? "passado" : d.i === E.hojeIdx ? "hoje" : "futuro";
+      const corridas = d.corridas.map((a) => `<a href="${linkTreino(a.id)}">${esc(a.n)} · ${esc(kmTexto(a.m))}</a>`).join("");
+      return `
+        <li class="fh-dia ${estado}">
+          <p class="fh-dia-nome"><b>${esc(DIAS_CURTOS[d.i])}</b><span>${d.data.getDate()}/${d.data.getMonth() + 1}</span></p>
+          <div class="fh-dia-barra" aria-hidden="true">
+            ${d.plano ? `<i class="plano" style="width:${((d.plano / escala) * 100).toFixed(1)}%"></i>` : ""}
+            ${mostrarFeito && d.m ? `<i class="feito${d.plano && d.m >= d.plano ? " bateu" : ""}" style="width:${((d.m / escala) * 100).toFixed(1)}%"></i>` : ""}
+          </div>
+          <p class="fh-dia-km">${mostrarFeito ? `<b>${d.m ? esc(km(d.m)) : estado === "futuro" ? "" : "0"}</b>` : ""}<span>${d.plano ? esc(mostrarFeito ? t("plano {km}", { km: km(d.plano) }) : kmTexto(d.plano)) : esc(t("folga"))}</span></p>
+          ${corridas ? `<div class="fh-dia-corridas">${corridas}</div>` : ""}
+        </li>`;
+    })
+    .join("");
+}
+
+function secaoDias() {
+  return `
+    <section class="secao secao-pagina fh-secao" aria-labelledby="fh-dias">
+      <div class="secao-cabeca"><div><h2 id="fh-dias">${t("Dia a dia")}</h2><p class="sub">${t("O contorno é o plano; o cheio é o que já está no Strava.")}</p></div></div>
+      <ol class="fh-semana">${linhasDias(true)}</ol>
+    </section>`;
+}
+
+function secaoPlano() {
+  const totalPlano = E.dias.reduce((s, d) => s + d.plano, 0);
+  return `
+    <section class="secao secao-pagina fh-secao" aria-labelledby="fh-plano">
+      <div class="secao-cabeca"><div><h2 id="fh-plano">${t("A semana planejada")}</h2><p class="sub">${esc(t("{km} divididos nos sete dias, com o longão no sábado.", { km: kmTexto(totalPlano) }))}</p></div></div>
+      <ol class="fh-semana">${linhasDias(false)}</ol>
+    </section>`;
+}
+
+function secaoMarcos() {
+  const itens = E.marcos
+    .map((x) => {
+      const a = x.corrida;
+      const quando = a ? `${DIAS_LONGOS[(a.data.getDay() + 6) % 7]}, ${hora(a.data)}` : "";
+      return `
+        <li class="fh-marco-item${a ? " feito" : ""}${x.final ? " final" : ""}${x.recorde ? " recorde" : ""}">
+          <span class="fh-marco-km">${esc(km(x.m))}<small>km</small></span>
+          <div>
+            <p class="fh-marco-nome">${esc(x.rotulo)}</p>
+            <p class="fh-marco-quando">${a ? `<a href="${linkTreino(a.id)}">${esc(quando)}</a>` : esc(x.final ? t("A linha de chegada") : t("Ainda pela frente"))}</p>
+          </div>
+        </li>`;
+    })
+    .join("");
+  return `
+    <section class="secao secao-pagina fh-secao" aria-labelledby="fh-marcos">
+      <div class="secao-cabeca"><div><h2 id="fh-marcos">${t("Marcos")}</h2><p class="sub">${t("Cada um acende com a corrida que passar dele.")}</p></div></div>
+      <ol class="fh-marcos">${itens}</ol>
+    </section>`;
+}
+
+function secaoRegras(cfg) {
+  const f = cfg.feito || {};
+  const itens = [
+    [f.inscricao, t("Inscrição feita: número {n}", { n: cfg.numero })],
+    [f.clube_strava, t("No clube DOPA do Strava, com as corridas visíveis para o clube")],
+    [f.story_largada, t("Story de largada no primeiro dia, marcando @seekdopa")],
+    [E.concluido, t("100 km de corrida entre 14 e 20/12, registrados no Strava")],
+    [f.story_chegada, t("Story de chegada com o print dos 100 km")],
+  ];
+  return `
+    <section class="secao secao-pagina fh-secao" aria-labelledby="fh-regras">
+      <div class="secao-cabeca"><div><h2 id="fh-regras">${t("Para o 100 valer")}</h2></div></div>
+      <ul class="fh-lista">${itens.map(([ok, txt]) => `<li class="${ok ? "ok" : ""}"><span class="fh-check" aria-hidden="true"></span><span>${esc(txt)}<span class="so-leitor">: ${ok ? t("feito") : t("pendente")}</span></span></li>`).join("")}</ul>
+      <p class="nota-pagina">${t("Contam corridas de rua, trilha, pista ou esteira com relógio. Caminhadas e atividades inseridas à mão ficam de fora, como no regulamento. O site se atualiza poucos minutos depois de cada treino salvo no Strava.")}</p>
+    </section>`;
+}
+
+function secaoCaminho() {
+  const etapas = [
+    ["2026-12-13", t("Inscrições fecham às 23h59")],
+    ["2026-12-14", t("Largada, à meia-noite de segunda")],
+    ["2026-12-20", t("Chegada: domingo, até 23h59")],
+    ["2026-12-21", t("Validação e gift card por e-mail")],
+    ["2026-12-22", t("Resultado")],
+    ["2027-01", t("Moeda e adesivo KM 100 pelo correio")],
+  ];
+  const hoje = chaveDia(E.agora);
+  return `
+    <section class="secao secao-pagina fh-secao" aria-labelledby="fh-caminho">
+      <div class="secao-cabeca"><div><h2 id="fh-caminho">${t("O caminho")}</h2></div></div>
+      <ol class="fh-linha">${etapas
+        .map(([d, txt]) => {
+          const data = d.length === 7 ? new Date(`${d}-15T12:00`) : new Date(`${d}T12:00`);
+          const passou = d.length === 7 ? hoje.slice(0, 7) > d : hoje > d;
+          const rot = d.length === 7 ? new Intl.DateTimeFormat(document.documentElement.lang, { month: "short", year: "numeric" }).format(data).replace(/\./g, "") : dataCurta(data);
+          return `<li class="${passou ? "passou" : hoje === d ? "hoje" : ""}"><b>${esc(rot)}</b><span>${esc(txt)}</span></li>`;
+        })
+        .join("")}</ol>
+    </section>`;
+}
+
+function secaoPremios(cfg) {
+  return `
+    <section class="secao secao-pagina fh-secao fh-premios" aria-labelledby="fh-premios">
+      <div class="fh-moeda" aria-hidden="true"><span>The Final Hundred</span><b>100</b><span>Earned · Never given</span></div>
+      <div>
+        <h2 id="fh-premios">${t("O que vem com os 100 km")}</h2>
+        <ul class="fh-lista simples">
+          <li>${t("A moeda The Final Hundred")}</li>
+          <li>${t("O adesivo KM 100")}</li>
+          <li>${t("Um gift card DOPA de R$ 100")}</li>
+        </ul>
+        <p class="fh-frase">${t("Sem sorteio. Quem corre, leva.")}</p>
+        ${cfg.link ? `<a class="botao-fh" href="${esc(cfg.link)}" target="_blank" rel="noopener">${t("Regulamento na página da DOPA")}</a>` : ""}
+      </div>
+    </section>`;
+}

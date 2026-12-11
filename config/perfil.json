@@ -107,6 +107,20 @@
   "conquistas": [],
   "meta_anual_km": { "2026": 1200, "2027": 1500 },
   "saude": true,
+  "final_hundred": {
+    "numero": "083",
+    "inicio": "2026-12-14",
+    "fim": "2026-12-20",
+    "meta_km": 100,
+    "link": "https://seekdopa.com/pages/final-hundred",
+    "plano_km": [12, 14, 10, 15, 10, 24, 15],
+    "feito": {
+      "inscricao": true,
+      "clube_strava": false,
+      "story_largada": false,
+      "story_chegada": false
+    }
+  },
   "feito_por": "",
   "links": {
     "instagram": "",

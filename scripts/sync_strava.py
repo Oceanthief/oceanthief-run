@@ -974,6 +974,9 @@ def gerar_site() -> None:
             c["re"] = round(a["suffer_score"])
         if a.get("trainer") or tipo(a).startswith("Virtual"):
             c["in"] = 1
+        # inserida à mão no Strava (sem GPS nem relógio): desafios como o Final Hundred não contam
+        if a.get("manual"):
+            c["ma"] = 1
         # 1 = prova de corrida, 11 = prova de pedal; perfil.json pode desmarcar
         if a.get("workout_type") in (1, 11) and aid not in nao_sao_provas:
             c["prova"] = 1

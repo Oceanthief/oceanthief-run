@@ -11,6 +11,7 @@ São estas as páginas:
 - `atividade.html?id=...`: cada treino, com mapa, altimetria, ritmo e frequência cardíaca ao longo do percurso, parciais e melhores trechos. No site publicado, cada treino também tem o seu endereço, `t/<id>.html` (veja "Prévia do link de cada treino");
 - `plano.html`: o plano de treino, com contagem regressiva e o que já foi corrido;
 - `saude.html`: suplementos, peso, sono, FC de repouso e exames, fechados por senha (veja "Página Saúde");
+- `final-hundred.html`: o desafio The Final Hundred (100 km de corrida de 14 a 20/12/2026, número 083), com contagem até a largada, a estrada até os 100 km, o dia a dia contra o plano, os marcos e o que falta para o desafio valer (veja "The Final Hundred");
 - `404.html`: a página de endereço que não existe, nos três idiomas.
 
 O cabeçalho mostra as páginas; as seções da página principal ficam no botão "Seções" (no celular, tudo fica no botão "Menu"). O Plano só aparece com o plano publicado, e a Saúde com `"saude": true` no `perfil.json`.
@@ -128,6 +129,10 @@ Para conferir ou desligar: `python scripts/strava_webhook.py ver` e `python scri
 | `privacidade.ocultar_somente_seguidores` | `true` tira do site os treinos visíveis só para seguidores |
 
 Depois de mudar a privacidade ou `nao_sao_provas`, rode `python scripts/sync_strava.py --so-gerar` para refazer os arquivos.
+
+**The Final Hundred** (`final_hundred` no `perfil.json`): `numero`, `inicio` e `fim` (as datas da semana), `meta_km`, `link` (o regulamento), `plano_km` (sete números, de segunda a domingo) e `feito`, com `true` ou `false` para `inscricao`, `clube_strava`, `story_largada` e `story_chegada`, que acendem a lista "Para o 100 valer". Os km vêm sozinhos do Strava: contam corridas (rua, trilha, esteira), nunca caminhadas nem atividades inseridas à mão. Da inscrição até 3 dias depois do fim, o cartão da abertura troca a próxima prova pelo desafio. Para ver a página em outro momento, sem mudar nada no site: `final-hundred.html?agora=2026-12-17T15:00` (finge a data) ou `?semana=2026-10-26` (usa outra semana, com treinos de verdade).
+
+**Tela de carregamento:** cada página começa com uma tela escura ("Carregando os treinos…", nos três idiomas), escrita no próprio HTML para aparecer antes de tudo. Ela sai sozinha quando o aviso `data-carregando` da página é trocado pelo conteúdo (ou por uma mensagem de erro); depois de 6 s avisa que a conexão está lenta e, em 15 s, sai de qualquer jeito. Uma página nova precisa do mesmo bloco e de um aviso com `data-carregando`.
 
 **`config/plano.json`**: a prova (`nome`, `data`, `cidade`, `link`, `meta`, `meta_pace`; os dois últimos podem ficar de fora), os nomes das fases e as semanas. Com `"rascunho": true`, as semanas ficam escondidas: a página do plano avisa que ele está sendo montado, e a contagem regressiva continua na abertura. Cada semana tem `inicio` (sempre uma segunda-feira), `fase`, `km`, `foco` e `treinos`. Em cada treino, `dia` vai de 0 (segunda) a 6 (domingo) e `chave: true` marca o treino importante da semana.
 

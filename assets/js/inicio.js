@@ -6,6 +6,7 @@ import {
   DIAS_CURTOS, DIAS_LONGOS, LOCALE, nomePais, periodoPrevisto, plural, semAcento, t, tr, trechosRota,
   edicoesDaProva, recolherNoCelular,
 } from "./comum.js";
+import { cartaoCapa } from "./final.js";
 import { barras, barrasH, calendario, dispersao, miniLinha, rosca } from "./graficos.js";
 import { globoOrbita, globoVoltas, montanha, muro } from "./capa.js";
 
@@ -49,7 +50,7 @@ async function iniciar() {
 
   const links = [["#sobre", t("Sobre")], ...(P.provas_alvo?.length ? [["#alvos", t("Alvos")]] : []), ["#recordes", t("Recordes")], ["#recentes", t("Recentes")], ["#destaques", t("Destaques")],
     ["#numeros", t("Números")], ["#constancia", t("Constância")], ["#clima", t("Clima")], ["#lugares", t("Lugares")], ["#equipamento", t("Equipamento")]];
-  montarTopo({ nome: nomeTopo(S, P), secoes: links.filter(([h]) => document.querySelector(h)), pagina: "inicio", plano: PLANO?.semanas?.length > 0, saude: !!P.saude });
+  montarTopo({ nome: nomeTopo(S, P), secoes: links.filter(([h]) => document.querySelector(h)), pagina: "inicio", plano: PLANO?.semanas?.length > 0, saude: !!P.saude, final: !!P.final_hundred });
   montarRodape(S, P);
 
   for (const [id, padrao] of Object.entries(TITULOS)) {
@@ -169,7 +170,11 @@ function abertura() {
   // a versão grande da foto ("grande" no perfil.json) só é baixada em telas largas
   const imagem = (f, tamanhos) =>
     `<img src="${esc(f.arquivo)}"${f.grande ? ` srcset="${esc(f.arquivo)} 1000w, ${esc(f.grande)} 1920w" sizes="${tamanhos}"` : ""} alt="${esc(tr(f.descricao) || t("Foto de {nome}", { nome: nomeSite(S, P) }))}" decoding="async"${tamanhos.includes("60vw") ? ' fetchpriority="high"' : ""}>`;
-  const contagem = temContagem
+  // de agora até 3 dias depois do fim, o desafio de dezembro toma o lugar da próxima prova
+  const desafio = P.final_hundred ? cartaoCapa(P.final_hundred, A) : null;
+  const contagem = desafio
+    ? desafio.html
+    : temContagem
     ? PLANO.semanas?.length
       ? `<a class="contagem" href="plano.html"><p>${t("Próxima prova")}</p><strong>${esc(PLANO.prova.nome)}</strong><div class="relogio" id="relogio-prova"></div><span class="ver">${t("Ver o plano de treino")}</span></a>`
       : `<a class="contagem" href="#alvos"><p>${t("Próxima prova")}</p><strong>${esc(PLANO.prova.nome)}</strong><div class="relogio" id="relogio-prova"></div><span class="ver">${t("Ver as provas da temporada")}</span></a>`
@@ -205,7 +210,8 @@ function abertura() {
   quandoVisivel($("#viz-subida"), (el) => {
     mapaMontanha = montanha(el, { ...ref, rotulo: t("Mapa de relevo do {nome}, com {m} m de altitude", { nome: tr(ref.nome), m: num(ref.altura_m) }) });
   });
-  if (temContagem) contagemRegressiva($("#relogio-prova"), new Date(PLANO.prova.data));
+  if (desafio) desafio.iniciar();
+  else if (temContagem) contagemRegressiva($("#relogio-prova"), new Date(PLANO.prova.data));
 }
 
 function quandoVisivel(el, fazer) {

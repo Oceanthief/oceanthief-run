@@ -28,12 +28,42 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Manrope:wght@300..800&display=swap">
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/visual.css">
+  <style id="estilo-carregando">
+    /* tela de carregamento: aparece antes de qualquer outro CSS e sai sozinha quando a página desenha (comum.js) */
+    .carregando{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;gap:1.4rem;padding:2rem;background:#190c07;color:#e1cda8;text-align:center;transition:opacity .5s ease,visibility .5s}
+    .carregando.saiu{opacity:0;visibility:hidden;pointer-events:none}
+    .carregando-marca{margin:0;font:400 clamp(2rem,7vw,3.2rem)/1 Forum,Georgia,serif;text-transform:uppercase;letter-spacing:.01em}
+    .carregando-marca b{font-weight:400;color:#db7444}
+    .carregando-pista{position:relative;width:min(240px,62vw);height:2px;border-radius:2px;background:#3b281c;overflow:hidden}
+    .carregando-pista i{position:absolute;inset:0 auto 0 0;width:32%;border-radius:2px;background:#db7444;animation:carregando-corre 1.5s cubic-bezier(.65,0,.35,1) infinite}
+    .carregando-texto{margin:0;font:600 .78rem/1.4 Manrope,system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#b9a587}
+    @keyframes carregando-corre{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
+    @media (prefers-reduced-motion:reduce){.carregando-pista i{animation:none;width:100%;opacity:.55}.carregando{transition:none}}
+  </style>
 </head>
 <body>
+  <div class="carregando" id="carregando" role="status" aria-live="polite">
+    <p class="carregando-marca" aria-hidden="true">The Oceanthief <b>Run</b></p>
+    <div class="carregando-pista" aria-hidden="true"><i></i></div>
+    <p class="carregando-texto" id="carregando-texto">Carregando os treinos…</p>
+  </div>
+  <script>
+    (function () {
+      var l = new URLSearchParams(location.search).get("lang");
+      try { l = l || localStorage.getItem("strava-site:idioma"); } catch (e) {}
+      l = l || (navigator.language || "").slice(0, 2).toLowerCase();
+      var x = { pt: ["Carregando os treinos…", "Quase lá, a conexão está lenta…"], en: ["Loading activities…", "Almost there, slow connection…"], es: ["Cargando los entrenamientos…", "Ya casi, la conexión está lenta…"] }[l] || ["Loading activities…", "Almost there, slow connection…"];
+      var c = document.getElementById("carregando"), tx = document.getElementById("carregando-texto");
+      tx.textContent = x[0];
+      setTimeout(function () { if (!c.classList.contains("saiu")) tx.textContent = x[1]; }, 6000);
+      // rede de segurança: nunca prende a pessoa atrás da tela
+      setTimeout(function () { c.classList.add("saiu"); }, 15000);
+    })();
+  </script>
   <header class="topo"></header>
   <main id="conteudo">
     <div class="recipiente" id="provas-pagina">
-      <p class="vazio" data-t>Carregando as provas...</p>
+      <p class="vazio" data-t data-carregando>Carregando as provas...</p>
     </div>
   </main>
   <footer class="rodape"></footer>

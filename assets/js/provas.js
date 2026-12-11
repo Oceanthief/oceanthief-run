@@ -16,7 +16,7 @@ async function iniciar() {
   }
   A = S.atividades;
   document.title = t("Provas: {nome}", { nome: nomeSite(S, P) });
-  montarTopo({ nome: nomeTopo(S, P), pagina: "provas", plano: PL?.semanas?.length > 0, saude: !!P.saude });
+  montarTopo({ nome: nomeTopo(S, P), pagina: "provas", plano: PL?.semanas?.length > 0, saude: !!P.saude, final: !!P.final_hundred });
   montarRodape(S, P);
   desenhar();
   aoMudarUnidade(desenhar);
