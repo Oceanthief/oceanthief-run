@@ -547,6 +547,7 @@ export function montarTopo({ nome, secoes = [], pagina = "", plano = false, saud
     ["provas.html", t("Provas"), "provas"],
     ["evolucao.html", t("Evolução"), "evolucao"],
     ["pontos.html", t("O ano em pontos"), "pontos"],
+    ["conquistas.html", t("Conquistas"), "conquistas"],
     ...(plano ? [["plano.html", t("Plano"), "plano"]] : []),
     ...(saude || pagina === "saude" ? [["saude.html", t("Saúde"), "saude"]] : []),
     // o desafio de dezembro de 2026 (final_hundred no perfil.json)

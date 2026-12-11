@@ -415,8 +415,20 @@ function secaoPremios(cfg) {
 // no embalo e assenta na face mais próxima. Dois cliques (ou Enter) viram a moeda; as setas giram.
 const ESPESSURA = 8; // camadas da borda
 
-function faceMoeda(lado, { cima, baixo, centro, rodape, tamCentro = 66 }) {
+// as cores de cada metal: [borda], [aro], [campo], [número], tinta do texto, luz do texto
+const METAIS = {
+  ouro: [["#f9e4ad", "#b8863a", "#5c3a12"], ["#fff3cf", "#e2b866", "#a8762f", "#6f4817"], ["#a87634", "#d9ac5c", "#f0cf86"], ["#fff0c4", "#d7a552", "#8a5b1f"], "#4e300c", "rgba(255,240,200,.45)"],
+  prata: [["#f4f6f8", "#9aa3ad", "#4b535c"], ["#ffffff", "#d5dbe1", "#9aa3ad", "#5d666f"], ["#8e979f", "#c9d0d6", "#eef1f4"], ["#ffffff", "#c3cad1", "#6f7880"], "#2f363d", "rgba(255,255,255,.55)"],
+  bronze: [["#f3c9a0", "#a8643a", "#4f2a12"], ["#ffe0c2", "#d08c5a", "#9a5a30", "#5e3216"], ["#9a5a30", "#c98552", "#e8b183"], ["#ffe6cc", "#c47f4c", "#7a4020"], "#3d1f0b", "rgba(255,224,194,.45)"],
+};
+
+// o texto em curva diminui quando é comprido, para caber no arco
+const tamCurva = (texto, base) => Math.min(base, 236 / (String(texto).length * 0.98)).toFixed(2);
+
+export function faceMoeda(lado, { cima, baixo, centro, rodape, tamCentro = 66, metal = "ouro" }) {
   const id = (n) => `fhm-${lado}-${n}`;
+  const [cBorda, cAro, cCampo, cNum, tinta, luzTexto] = METAIS[metal] || METAIS.ouro;
+  const paradas = (cores, pos) => cores.map((c, i) => `<stop offset="${pos ? pos[i] : i / (cores.length - 1)}" stop-color="${c}"/>`).join("");
   const serrilha = Array.from({ length: 160 }, (_, i) => {
     const a = (i / 160) * Math.PI * 2;
     const c = Math.cos(a), s = Math.sin(a);
@@ -427,19 +439,19 @@ function faceMoeda(lado, { cima, baixo, centro, rodape, tamCentro = 66 }) {
     <svg class="fh-face ${lado}" viewBox="0 0 240 240" role="presentation">
       <defs>
         <linearGradient id="${id("borda")}" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#f9e4ad"/><stop offset=".45" stop-color="#b8863a"/><stop offset="1" stop-color="#5c3a12"/>
+          ${paradas(cBorda, [0, 0.45, 1])}
         </linearGradient>
         <linearGradient id="${id("aro")}" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#fff3cf"/><stop offset=".35" stop-color="#e2b866"/><stop offset=".7" stop-color="#a8762f"/><stop offset="1" stop-color="#6f4817"/>
+          ${paradas(cAro, [0, 0.35, 0.7, 1])}
         </linearGradient>
         <linearGradient id="${id("campo")}" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#a87634"/><stop offset=".5" stop-color="#d9ac5c"/><stop offset="1" stop-color="#f0cf86"/>
+          ${paradas(cCampo)}
         </linearGradient>
         <radialGradient id="${id("luz")}" cx=".34" cy=".28" r=".75">
           <stop offset="0" stop-color="#fff6dc" stop-opacity=".75"/><stop offset=".35" stop-color="#ffe9b0" stop-opacity=".18"/><stop offset="1" stop-color="#3a2208" stop-opacity=".28"/>
         </radialGradient>
         <linearGradient id="${id("num")}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fff0c4"/><stop offset=".55" stop-color="#d7a552"/><stop offset="1" stop-color="#8a5b1f"/>
+          ${paradas(cNum, [0, 0.55, 1])}
         </linearGradient>
         <path id="${id("cima")}" d="M 120 120 m -82 0 a 82 82 0 0 1 164 0"/>
         <path id="${id("baixo")}" d="M 120 120 m -91 0 a 91 91 0 0 0 182 0"/>
@@ -451,19 +463,24 @@ function faceMoeda(lado, { cima, baixo, centro, rodape, tamCentro = 66 }) {
       <circle cx="120" cy="120" r="101" fill="none" stroke="#5a3810" stroke-opacity=".5" stroke-width="1.2"/>
       <circle cx="120" cy="120" r="100" fill="url(#${id("luz")})"/>
       <circle cx="120" cy="120" r="95" fill="none" stroke="#6b4413" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 5.2"/>
-      <text class="fhm-curva"><textPath href="#${id("cima")}" startOffset="50%" text-anchor="middle">${cima}</textPath></text>
-      <text class="fhm-curva baixo"><textPath href="#${id("baixo")}" startOffset="50%" text-anchor="middle">${baixo}</textPath></text>
-      <text class="fhm-estrela" x="34" y="124" text-anchor="middle">✦</text>
-      <text class="fhm-estrela" x="206" y="124" text-anchor="middle">✦</text>
+      <text class="fhm-curva" fill="${tinta}" stroke="${luzTexto}" style="font-size:${tamCurva(cima, 11.5)}px"><textPath href="#${id("cima")}" startOffset="50%" text-anchor="middle">${cima}</textPath></text>
+      <text class="fhm-curva baixo" fill="${tinta}" stroke="${luzTexto}" style="font-size:${tamCurva(baixo, 10)}px"><textPath href="#${id("baixo")}" startOffset="50%" text-anchor="middle">${baixo}</textPath></text>
+      <text class="fhm-estrela" x="34" y="124" text-anchor="middle" fill="${tinta}">✦</text>
+      <text class="fhm-estrela" x="206" y="124" text-anchor="middle" fill="${tinta}">✦</text>
       ${numero("fhm-num sombra", 1.4, 1.8)}${numero("fhm-num luz", -0.9, -0.9)}${numero("fhm-num", 0, 0)}
       <line x1="96" y1="152" x2="144" y2="152" stroke="#6b4413" stroke-opacity=".6" stroke-width="1"/>
       <line x1="96" y1="153" x2="144" y2="153" stroke="#fff3cf" stroke-opacity=".5" stroke-width="1"/>
-      <text class="fhm-km" x="120" y="171" text-anchor="middle">${rodape}</text>
+      <text class="fhm-km" x="120" y="171" text-anchor="middle" fill="${tinta}">${rodape}</text>
     </svg>`;
 }
 
 function moeda() {
-  const numero = esc(P.final_hundred?.numero || "");
+  return moedaFinal(P.final_hundred?.numero);
+}
+
+// a moeda do desafio, em 3D, pronta para girarMoeda (também usada na página de conquistas)
+export function moedaFinal(numeroBruto) {
+  const numero = esc(numeroBruto || "");
   const frente = faceMoeda("frente", { cima: "The Final Hundred", baixo: "Earned · Never given", centro: "100", rodape: "KM · 2026" });
   const verso = faceMoeda("verso", { cima: "The Oceanthief Run", baixo: "14 – 20 · XII · 2026", centro: numero, rodape: "Nº DE PEITO", tamCentro: 58 });
   const borda = Array.from({ length: ESPESSURA }, (_, i) => `<i class="fh-borda" style="--z:${(i - (ESPESSURA - 1) / 2).toFixed(1)}"></i>`).join("");
@@ -479,7 +496,7 @@ function moeda() {
     </div>`;
 }
 
-function girarMoeda(el) {
+export function girarMoeda(el) {
   if (!el) return;
   const corpo = el.querySelector(".fh-moeda-corpo");
   const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
