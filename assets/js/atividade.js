@@ -69,6 +69,7 @@ function desenhar() {
       <p class="quando">${esc(t("{dia}, {data}, às {hora}", { dia: diaSemana(T.data), data: dataLonga(T.data), hora: hora(T.data) }))}${lugar ? esc(t(", em {lugar}", { lugar })) : ""}${clima ? `. ${esc(clima)}` : ""}.</p>
       ${g === "corrida" || g === "caminhada" ? `<button type="button" class="botao-compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${t("Compartilhar")}</button>` : ""}
     </header>
+    ${blocoRecordes()}
     <dl class="treino-medidas">${medidas.slice(0, 8).map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join("")}</dl>
     <div class="treino-grade">
       <div>
@@ -86,8 +87,7 @@ function desenhar() {
       ${prox ? `<a href="${linkTreino(prox.id)}" style="text-align:right"><small>${t("Próximo treino")}</small>${esc(prox.n)}</a>` : "<span></span>"}
     </nav>`;
 
-  const botaoCompartilhar = $(".botao-compartilhar");
-  if (botaoCompartilhar) botaoCompartilhar.onclick = () => abrirCompartilhar({ T, S, P, atividades: LISTA });
+  for (const botao of document.querySelectorAll(".botao-compartilhar")) botao.onclick = () => abrirCompartilhar({ T, S, P, atividades: LISTA });
 
   if (T.parciais?.length > 1) {
     const velocidades = T.parciais.map((p) => p.v || 0);
@@ -110,6 +110,31 @@ function desenhar() {
   }
   desenharSerie();
   if (T.rota) desenharMapa();
+}
+
+// Os recordes pessoais deste treino: a sincronização compara cada trecho com todos os feitos antes,
+// só com as corridas do site. As distâncias em milhas só aparecem para quem escolheu milhas.
+function blocoRecordes() {
+  const lista = (T.recordes || []).filter((r) => getUnidade() === "mi" || !/mile/.test(r.nome));
+  if (!lista.length) return "";
+  const dif = (s) => (s < 60 ? `${num(s)} s` : relogio(s));
+  const itens = lista.map((r) => {
+    const [tAntes, dAntes, idAntes] = r.antes || [];
+    const antes = r.antes
+      ? t("{dif} mais rápido que o recorde anterior, {tempo} em {data}.", {
+        dif: dif(tAntes - r.t),
+        tempo: `<a href="${linkTreino(idAntes)}">${relogio(tAntes)}</a>`,
+        data: dataLonga(new Date(`${dAntes}T12:00`)),
+      })
+      : t("Primeira vez nesta distância.");
+    return `<li><span class="tr-dist">${esc(NOMES_ESFORCO[r.nome] || r.nome)}</span><span class="tr-tempo">${relogio(r.t)}</span>
+      <span class="tr-detalhe">${antes}${r.oficial ? ` ${t("Vale o tempo oficial da prova.")}` : ""}</span></li>`;
+  });
+  return `<section class="treino-recorde" aria-label="${esc(t("Recorde pessoal"))}">
+    <p class="tr-rotulo"><span class="selo-pr">PR</span>${lista.length > 1 ? plural(lista.length, "{n} recorde pessoal neste treino", "{n} recordes pessoais neste treino") : t("Recorde pessoal")}</p>
+    <ul>${itens.join("")}</ul>
+    <button type="button" class="botao-compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${t("Compartilhar o recorde")}</button>
+  </section>`;
 }
 
 function desenharMapa() {

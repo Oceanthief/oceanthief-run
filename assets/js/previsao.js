@@ -4,7 +4,7 @@
 import { NOMES_ESFORCO, tr } from "./comum.js";
 
 // as distâncias que aparecem; meia e maratona também contam o tempo oficial das provas
-export const DISTANCIAS = [["1K", 1000], ["5K", 5000], ["10K", 10000], ["15K", 15000], ["Half-Marathon", 21097.5], ["30K", 30000], ["Marathon", 42195]];
+export const DISTANCIAS = [["1K", 1000], ["3K", 3000], ["5K", 5000], ["10K", 10000], ["15K", 15000], ["Half-Marathon", 21097.5], ["30K", 30000], ["Marathon", 42195]];
 const OFICIAIS = { "Half-Marathon": [20800, 21400], Marathon: [41700, 42800] };
 // as que servem de base para a previsão (as mais curtas exageram; as mais longas quase não existem)
 const BASES = ["5K", "10K", "Half-Marathon"];

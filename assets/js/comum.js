@@ -85,7 +85,7 @@ export function grupoDe(tipo) {
 }
 
 export const NOMES_ESFORCO = {
-  "400m": "400 m", "1/2 mile": t("½ milha"), "1K": "1 km", "1 mile": t("1 milha"), "2 mile": t("2 milhas"), "5K": "5 km",
+  "400m": "400 m", "1/2 mile": t("½ milha"), "1K": "1 km", "1 mile": t("1 milha"), "3K": "3 km", "2 mile": t("2 milhas"), "5K": "5 km",
   "10K": "10 km", "15K": "15 km", "10 mile": t("10 milhas"), "20K": "20 km", "Half-Marathon": t("Meia maratona"),
   "30K": "30 km", "Marathon": t("Maratona"), "50K": "50 km",
 };

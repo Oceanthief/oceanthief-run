@@ -4465,3 +4465,106 @@ a.mais {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ------------------------------------------------ recorde pessoal na página do treino
+   Um cartão logo abaixo do título: cada recorde batido, quanto melhorou e o recorde de antes. */
+.treino-recorde {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem 1.1rem;
+  border: 1px solid var(--destaque);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--destaque) 9%, var(--painel));
+}
+
+.treino-recorde .tr-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-weight: 750;
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--destaque-tx);
+}
+
+.treino-recorde .tr-rotulo .selo-pr {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.treino-recorde .botao-compartilhar {
+  margin: 0;
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.875rem;
+}
+
+.treino-recorde ul {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.treino-recorde li {
+  display: grid;
+  grid-template-columns: 7.5rem 6.5rem 1fr;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.treino-recorde .tr-dist {
+  font-weight: 700;
+}
+
+.treino-recorde .tr-tempo {
+  font-weight: 850;
+  font-stretch: 125%;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.treino-recorde .tr-detalhe {
+  color: var(--texto-2);
+  font-size: 0.875rem;
+}
+
+.treino-recorde .tr-detalhe a {
+  color: inherit;
+  font-weight: 650;
+}
+
+@media (max-width: 620px) {
+  .treino-recorde {
+    grid-template-columns: 1fr;
+  }
+
+  .treino-recorde .botao-compartilhar {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    margin-top: 0.75rem;
+  }
+
+  .treino-recorde li {
+    grid-template-columns: auto 1fr;
+  }
+
+  .treino-recorde .tr-tempo {
+    justify-self: end;
+  }
+
+  .treino-recorde .tr-detalhe {
+    grid-column: 1 / -1;
+  }
+}

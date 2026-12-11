@@ -25,6 +25,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from bisect import bisect_left, insort
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -467,6 +468,10 @@ def enxugar_serie(s: dict) -> dict:
         "cad": tirar("cadence", 0),
         "w": tirar("watts", 0),
     }
+    # o melhor 3 km, medido na série completa (o Strava não mede essa distância; ver tres_km)
+    if len(tempo) == n and all(x is not None for x in distancia) and all(x is not None for x in tempo):
+        b3 = melhor_trecho(distancia, tempo, 3000)
+        saida["b3"] = round(b3) if b3 else None
     # séries que o relógio não mediu (potência numa caminhada, por exemplo) não ocupam espaço
     return {k: v for k, v in saida.items() if v is not None}
 
@@ -709,6 +714,110 @@ def tipo(a: dict) -> str:
     return a.get("sport_type") or a.get("type") or "Workout"
 
 
+# ------------------------------------------------------------ recordes pessoais
+
+# as distâncias em que o site comemora um recorde pessoal (as em milhas só aparecem para quem usa milhas)
+DIST_RECORDE = ("1K", "3K", "1 mile", "5K", "10K", "15K", "10 mile", "20K", "Half-Marathon", "30K", "Marathon", "50K")
+# na meia e na maratona, o tempo da prova conta quando o GPS mediu um pouco menos e o Strava não
+# registrou o trecho (como na tabela de recordes do site): (mínimo, máximo, distância oficial)
+PROVAS_OFICIAIS = {"Half-Marathon": (20800, 21400, 21097), "Marathon": (41700, 42800, 42195)}
+
+
+def melhor_trecho(d: list, t: list, alvo: float):
+    """O menor tempo para correr `alvo` metros seguidos, pela distância e pelo tempo acumulados ponto a
+    ponto (a chegada é interpolada entre dois pontos). None se o treino não chega a essa distância."""
+    melhor, j, n = None, 0, len(d)
+    for i in range(n):
+        fim = d[i] + alvo
+        while j < n and d[j] < fim:
+            j += 1
+        if j >= n:
+            break
+        d0, d1, t0, t1 = d[j - 1], d[j], t[j - 1], t[j]
+        chegada = t0 + (t1 - t0) * (fim - d0) / (d1 - d0) if d1 > d0 else t1
+        x = chegada - t[i]
+        if x > 0 and (melhor is None or x < melhor):
+            melhor = x
+    return melhor
+
+
+def tres_km(a: dict, det: dict):
+    """O melhor 3 km de uma corrida, em segundos (com as paradas, como os trechos do Strava).
+
+    O Strava não mede 3 km: o site mede pela série do treino (a completa, quando foi baixada depois desta
+    mudança, ou a enxuta, que tem o tempo ponto a ponto nas corridas com relógio) e confere com os trechos
+    que o Strava mediu no mesmo treino. Mais rápido que 3 vezes o melhor 1 km é salto de GPS e não conta;
+    treino sem nenhum trecho do Strava (o Strava desconfiou do GPS) também não. Uma corrida inteira de
+    uns 3 km (um teste de 3 km), sem paradas longas, vale pelo tempo total. Atividade inserida à mão não conta."""
+    if a.get("manual"):
+        return None
+    candidatos = []
+    strava = {e["nome"]: e["t"] for e in det.get("esforcos") or [] if e.get("t")}
+    if strava:
+        s = ler_json(SERIES / f"{a['id']}.json", {})
+        x = s.get("b3") or (melhor_trecho(s["d"], s["t"], 3000) if s.get("t") and s.get("d") else None)
+        if x and not ("1K" in strava and x < 3 * strava["1K"] - 3):
+            # o melhor 3 km nunca é mais lento que o mesmo ritmo das 2 milhas do Strava
+            if "2 mile" in strava:
+                x = min(x, strava["2 mile"] * 3000 / 3218.7)
+            candidatos.append(x)
+    # o teste de 3 km: a corrida inteira, quando quase não parou (senão é um treino com paradas, não um teste)
+    total, mov = a.get("elapsed_time") or 0, a.get("moving_time") or 0
+    if 2950 <= (a.get("distance") or 0) <= 3150 and total and mov and total <= mov * 1.1 + 30:
+        candidatos.append(total)
+    return round(min(candidatos)) if candidatos else None
+
+
+def marcas_pessoais(atividades: list[dict], detalhes: dict, nao_sao_provas: set) -> tuple[dict, dict, dict]:
+    """Os recordes pessoais na linha do tempo, só com as corridas do site (as privadas e as inseridas à
+    mão ficam de fora), na ordem em que foram feitas.
+
+    Devolve o 3 km de cada corrida ({id: segundos}), a posição de cada trecho entre todos os feitos até
+    aquele treino ({(id, nome): 1, 2 ou 3}, o "2º melhor" da página do treino) e os recordes batidos em
+    cada treino ({id: [{nome, dist, t, antes: [t, data, id] ou None, oficial?}]})."""
+    tres, marcas = {}, []
+    for a in atividades:
+        if tipo(a) not in CORRIDA or a.get("manual"):
+            continue
+        aid = str(a["id"])
+        det = detalhes.get(aid) or {}
+        quando = ((a.get("start_date_local") or "")[:19], a["id"])
+        nomes = set()
+        for e in det.get("esforcos") or []:
+            if e.get("t"):
+                marcas.append((quando, aid, e["nome"], round(e.get("dist") or 0), e["t"], False))
+                nomes.add(e["nome"])
+        x = tres_km(a, det)
+        if x:
+            tres[aid] = x
+            marcas.append((quando, aid, "3K", 3000, x, False))
+        if a.get("workout_type") == 1 and aid not in nao_sao_provas and a.get("elapsed_time"):
+            m = a.get("distance") or 0
+            for nome, (minimo, maximo, oficial) in PROVAS_OFICIAIS.items():
+                if minimo <= m <= maximo and nome not in nomes:
+                    marcas.append((quando, aid, nome, oficial, a["elapsed_time"], True))
+    marcas.sort(key=lambda x: x[0])
+    feitos = defaultdict(list)  # os tempos já feitos em cada distância, em ordem
+    melhor = {}  # o recorde de cada distância até ali: (tempo, data, id)
+    posicao, recordes = {}, defaultdict(list)
+    for quando, aid, nome, dist, t, oficial in marcas:
+        pos = bisect_left(feitos[nome], t) + 1
+        if pos <= 3:
+            posicao[(aid, nome)] = pos
+        ant = melhor.get(nome)
+        if ant is None or t < ant[0]:
+            if nome in DIST_RECORDE:
+                r = {"nome": nome, "dist": dist, "t": t, "antes": list(ant) if ant else None}
+                if oficial:
+                    r["oficial"] = 1
+                recordes[aid].append(r)
+            melhor[nome] = (t, quando[0][:10], int(aid))
+        insort(feitos[nome], t)
+    for lista in recordes.values():
+        lista.sort(key=lambda r: r["dist"])
+    return tres, posicao, dict(recordes)
+
+
 def montar_evolucao(atividades: list[dict], por_distancia: dict, zonas_fc: list[dict]) -> dict:
     """Os dados da página Evolução.
 
@@ -917,6 +1026,9 @@ def gerar_site() -> None:
     zonas_priv = zonas_de_privacidade(atividades, perfil, sal)
     log(f"Zonas de privacidade: {len(zonas_priv)}.")
 
+    tres, posicao, recordes_treino = marcas_pessoais(atividades, detalhes, nao_sao_provas)
+    log(f"Recordes pessoais: {sum(len(x) for x in recordes_treino.values())} em {len(recordes_treino)} treinos; 3 km medido em {len(tres)} corridas.")
+
     lugares, indice_lugar = [], {}
     compactas, rotas = [], []
     trechos_corrida = {}  # rotas publicadas das corridas, para os pontos de cada km
@@ -1027,12 +1139,18 @@ def gerar_site() -> None:
             # tinha GPS, mas a rota toda ficou dentro do que é escondido
             "oculta": 1 if a.get("polyline") and not trechos and (corte > 0 or zonas_priv) else None,
             "parciais": parciais_coerentes(det.get("parciais") or [], a.get("moving_time")),
-            "esforcos": [{k: e[k] for k in ("nome", "dist", "t", "pr")} for e in det.get("esforcos") or []],
+            # a posição ("pr": 1 é recorde) é a do site, contada só com as corridas dele
+            "esforcos": sorted(
+                [{"nome": e["nome"], "dist": e["dist"], "t": e["t"], "pr": posicao.get((aid, e["nome"]))} for e in det.get("esforcos") or []]
+                + ([{"nome": "3K", "dist": 3000, "t": tres[aid], "pr": posicao.get((aid, "3K"))}] if aid in tres else []),
+                key=lambda e: e["dist"] or 0,
+            ),
+            "recordes": recordes_treino.get(aid),
             "serie": ler_json(SERIES / f"{aid}.json", {}) or None,
             "clima": cl,
             "lugar": lugares[lugar_idx] if lugar_idx is not None else None,
         }
-        for chave in ("re", "wx", "wp", "kj", "altx", "altn", "temp", "cortada"):
+        for chave in ("re", "wx", "wp", "kj", "altx", "altn", "temp", "cortada", "recordes"):
             if arquivo.get(chave) is None:
                 arquivo.pop(chave, None)
         gravar_json(pasta_ativ / f"{aid}.json", arquivo, compacto=True)
@@ -1048,7 +1166,9 @@ def gerar_site() -> None:
     for a in atividades:
         if tipo(a) not in CORRIDA:
             continue
-        for e in (detalhes.get(str(a["id"])) or {}).get("esforcos") or []:
+        aid = str(a["id"])
+        com_3k = [{"nome": "3K", "dist": 3000, "t": tres[aid]}] if aid in tres else []
+        for e in ((detalhes.get(aid) or {}).get("esforcos") or []) + com_3k:
             if e.get("t"):
                 por_distancia[(e["nome"], round(e["dist"] or 0))].append(
                     {"t": e["t"], "id": a["id"], "d": a["start_date_local"][:10], "n": a.get("name") or ""}
