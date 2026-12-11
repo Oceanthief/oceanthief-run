@@ -113,10 +113,10 @@
     "fim": "2026-12-20",
     "meta_km": 100,
     "link": "https://seekdopa.com/pages/final-hundred",
-    "plano_km": [12, 14, 10, 15, 10, 24, 15],
+    "plano_km": [],
     "feito": {
       "inscricao": true,
-      "clube_strava": false,
+      "clube_strava": true,
       "story_largada": false,
       "story_chegada": false
     }

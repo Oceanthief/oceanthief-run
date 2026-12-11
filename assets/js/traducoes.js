@@ -1028,6 +1028,11 @@ const FRASES = {
   "O adesivo KM 100": ["The KM 100 sticker", "El adhesivo KM 100"],
   "Um gift card DOPA de R$ 100": ["A R$ 100 DOPA gift card", "Una gift card DOPA de R$ 100"],
   "Sem sorteio. Quem corre, leva.": ["No raffle. Run it, earn it.", "Sin sorteo. Quien corre, se lo lleva."],
+  "Ritmo dos 100 até o fim de hoje: {km}": ["100 km pace through today: {km}", "Ritmo de los 100 hasta el final de hoy: {km}"],
+  "No ritmo exato dos 100.": ["Exactly on 100 km pace.", "Justo al ritmo de los 100."],
+  "{km} à frente do ritmo dos 100.": ["{km} ahead of 100 km pace.", "{km} por delante del ritmo de los 100."],
+  "{km} atrás do ritmo dos 100.": ["{km} behind 100 km pace.", "{km} por detrás del ritmo de los 100."],
+  "Sem plano no papel: cada barra é o que já está no Strava.": ["No plan on paper: each bar is what's already on Strava.", "Sin plan en papel: cada barra es lo que ya está en Strava."],
   "Regulamento na página da DOPA": ["Rules on the DOPA page", "Reglamento en la página de DOPA"],
 };
 

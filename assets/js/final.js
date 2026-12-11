@@ -96,13 +96,16 @@ export function estadoDesafio(cfg, atividades, agoraReal = new Date()) {
   }
   const marcos = alvos.map((alvo) => ({ ...alvo, corrida: cruzou.get(alvo) || null }));
 
-  const planoAteHoje = fase === "durante" ? plano.slice(0, hojeIdx + 1).reduce((s, x) => s + x, 0) : fase === "depois" ? meta : 0;
+  // sem plano por dia, a régua é o ritmo que fecha os 100: um sétimo por dia
+  const semPlano = !plano.some((x) => x > 0);
+  const ateHoje = (n) => (semPlano ? (meta * n) / 7 : plano.slice(0, n).reduce((s, x) => s + x, 0));
+  const planoAteHoje = fase === "durante" ? ateHoje(hojeIdx + 1) : fase === "depois" ? meta : 0;
   const diasRestantes = fase === "durante" ? 7 - hojeIdx : 0;
   const falta = Math.max(0, meta - total);
 
   return {
     cfg, inicio, fim, agora, fase, meta, total, segundos, corridas, dias, hojeIdx, recorde, maiorCorrida, marcos,
-    planoAteHoje, diasRestantes, falta, concluido: total >= meta, chegada: cruzou.get(alvos.find((a) => a.final)) || null,
+    planoAteHoje, semPlano, diasRestantes, falta, concluido: total >= meta, chegada: cruzou.get(alvos.find((a) => a.final)) || null,
     teste: !!(semanaTeste || agoraParam),
   };
 }
@@ -159,7 +162,7 @@ function desenhar() {
     ${capa(cfg)}
     ${painel()}
     ${faixa()}
-    ${E.fase !== "antes" ? secaoDias() : secaoPlano()}
+    ${E.fase !== "antes" || E.semPlano ? secaoDias() : secaoPlano()}
     ${secaoMarcos()}
     <div class="fh-duas">
       ${secaoRegras(cfg)}
@@ -198,7 +201,7 @@ function estrada() {
     .filter((x) => !x.final)
     .map((x) => `<span class="fh-marco${x.corrida ? " feito" : ""}${x.recorde ? " recorde" : ""}" style="left:${pct(x.m)}%" data-dica="${esc(`${x.rotulo}: ${kmTexto(x.m)}`)}" tabindex="0"></span>`)
     .join("");
-  const plano = E.fase === "durante" && E.planoAteHoje ? `<span class="fh-plano" style="left:${pct(E.planoAteHoje)}%" data-dica="${esc(t("Plano até o fim de hoje: {km}", { km: kmTexto(E.planoAteHoje) }))}" tabindex="0"></span>` : "";
+  const plano = E.fase === "durante" && E.planoAteHoje ? `<span class="fh-plano" style="left:${pct(E.planoAteHoje)}%" data-dica="${esc(E.semPlano ? t("Ritmo dos 100 até o fim de hoje: {km}", { km: kmTexto(E.planoAteHoje) }) : t("Plano até o fim de hoje: {km}", { km: kmTexto(E.planoAteHoje) }))}" tabindex="0"></span>` : "";
   return `
     <div class="fh-estrada" role="img" aria-label="${esc(t("{feito} de {meta} km", { feito: km(E.total), meta: num(E.meta / 1000) }))}">
       <div class="fh-trilho"><i style="width:${pct(E.total)}%"></i></div>
@@ -226,7 +229,9 @@ function painel() {
   }
   if (E.fase === "durante") {
     const dif = E.total - E.planoAteHoje;
-    const ritmoPlano = Math.abs(dif) < 500 ? t("No ritmo do plano.") : dif > 0 ? t("{km} à frente do plano.", { km: kmTexto(dif) }) : t("{km} atrás do plano.", { km: kmTexto(-dif) });
+    const ritmoPlano = E.semPlano
+      ? Math.abs(dif) < 500 ? t("No ritmo exato dos 100.") : dif > 0 ? t("{km} à frente do ritmo dos 100.", { km: kmTexto(dif) }) : t("{km} atrás do ritmo dos 100.", { km: kmTexto(-dif) })
+      : Math.abs(dif) < 500 ? t("No ritmo do plano.") : dif > 0 ? t("{km} à frente do plano.", { km: kmTexto(dif) }) : t("{km} atrás do plano.", { km: kmTexto(-dif) });
     const precisa = E.concluido
       ? t("Os 100 km já estão no Strava. Agora é o story da chegada.")
       : t("Faltam {falta} em {dias}: {media} por dia.", { falta: kmTexto(E.falta), dias: plural(E.diasRestantes, "{n} dia", "{n} dias"), media: kmTexto(E.falta / E.diasRestantes) });
@@ -286,7 +291,8 @@ function faixa() {
 
 // a semana, dia a dia: o plano (contorno) e o que foi corrido (cheio)
 function linhasDias(mostrarFeito) {
-  const escala = Math.max(...E.dias.map((d) => Math.max(d.plano, d.m)), 1);
+  // sem plano, a escala deixa folga para um longão (no mínimo o dobro da média diária)
+  const escala = Math.max(...E.dias.map((d) => Math.max(d.plano, d.m)), E.semPlano ? (E.meta / 7) * 2 : 1);
   return E.dias
     .map((d) => {
       const estado = d.i < E.hojeIdx ? "passado" : d.i === E.hojeIdx ? "hoje" : "futuro";
@@ -298,7 +304,7 @@ function linhasDias(mostrarFeito) {
             ${d.plano ? `<i class="plano" style="width:${((d.plano / escala) * 100).toFixed(1)}%"></i>` : ""}
             ${mostrarFeito && d.m ? `<i class="feito${d.plano && d.m >= d.plano ? " bateu" : ""}" style="width:${((d.m / escala) * 100).toFixed(1)}%"></i>` : ""}
           </div>
-          <p class="fh-dia-km">${mostrarFeito ? `<b>${d.m ? esc(km(d.m)) : estado === "futuro" ? "" : "0"}</b>` : ""}<span>${d.plano ? esc(mostrarFeito ? t("plano {km}", { km: km(d.plano) }) : kmTexto(d.plano)) : esc(t("folga"))}</span></p>
+          <p class="fh-dia-km">${mostrarFeito ? `<b>${d.m ? esc(km(d.m)) : estado === "futuro" ? "" : "0"}</b>` : ""}<span>${E.semPlano ? (d.corridas.length ? esc(plural(d.corridas.length, "{n} corrida", "{n} corridas")) : "") : d.plano ? esc(mostrarFeito ? t("plano {km}", { km: km(d.plano) }) : kmTexto(d.plano)) : esc(t("folga"))}</span></p>
           ${corridas ? `<div class="fh-dia-corridas">${corridas}</div>` : ""}
         </li>`;
     })
@@ -308,7 +314,7 @@ function linhasDias(mostrarFeito) {
 function secaoDias() {
   return `
     <section class="secao secao-pagina fh-secao" aria-labelledby="fh-dias">
-      <div class="secao-cabeca"><div><h2 id="fh-dias">${t("Dia a dia")}</h2><p class="sub">${t("O contorno é o plano; o cheio é o que já está no Strava.")}</p></div></div>
+      <div class="secao-cabeca"><div><h2 id="fh-dias">${t("Dia a dia")}</h2><p class="sub">${E.semPlano ? t("Sem plano no papel: cada barra é o que já está no Strava.") : t("O contorno é o plano; o cheio é o que já está no Strava.")}</p></div></div>
       <ol class="fh-semana">${linhasDias(true)}</ol>
     </section>`;
 }
