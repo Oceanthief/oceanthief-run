@@ -1033,6 +1033,8 @@ const FRASES = {
   "{km} à frente do ritmo dos 100.": ["{km} ahead of 100 km pace.", "{km} por delante del ritmo de los 100."],
   "{km} atrás do ritmo dos 100.": ["{km} behind 100 km pace.", "{km} por detrás del ritmo de los 100."],
   "Sem plano no papel: cada barra é o que já está no Strava.": ["No plan on paper: each bar is what's already on Strava.", "Sin plan en papel: cada barra es lo que ya está en Strava."],
+  "Moeda The Final Hundred. Arraste para girar; Enter vira a moeda.": ["The Final Hundred coin. Drag to spin; Enter flips it.", "Moneda The Final Hundred. Arrastra para girarla; Enter le da la vuelta."],
+  "arraste para girar": ["drag to spin", "arrastra para girar"],
   "Regulamento na página da DOPA": ["Rules on the DOPA page", "Reglamento en la página de DOPA"],
 };
 

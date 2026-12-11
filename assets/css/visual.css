@@ -4024,43 +4024,119 @@ a.mais {
 }
 
 .fh-moeda {
+  --tam: clamp(200px, 34vw, 260px);
+  --lado: 1;
+  --brilho: 0%;
   position: relative;
   justify-self: center;
-  width: clamp(200px, 34vw, 260px);
-  aspect-ratio: 1;
+  width: var(--tam);
+  height: calc(var(--tam) + 3.2rem);
+  perspective: 900px;
+  cursor: grab;
+  touch-action: pan-y; /* no celular, arrastar de lado gira; para cima e para baixo rola a página */
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+.fh-moeda:active {
+  cursor: grabbing;
+}
+
+.fh-moeda:focus-visible .fh-moeda-corpo {
+  outline: 2px solid var(--destaque-tx);
+  outline-offset: 10px;
   border-radius: 50%;
-  /* duas sombras: a de contato, curta e escura, e a de ambiente, larga e suave */
-  filter: drop-shadow(0 2px 2px rgba(40, 22, 4, 0.45)) drop-shadow(0 14px 18px rgba(20, 10, 2, 0.4)) drop-shadow(0 34px 40px rgba(20, 10, 2, 0.28));
-  transform: rotate(-8deg);
 }
 
-[data-tema="claro"] .fh-moeda {
-  filter: drop-shadow(0 2px 2px rgba(60, 34, 8, 0.35)) drop-shadow(0 12px 16px rgba(60, 34, 8, 0.22)) drop-shadow(0 30px 36px rgba(60, 34, 8, 0.16));
+.fh-moeda-corpo {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--tam);
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
-.fh-moeda svg {
+.fh-lado,
+.fh-borda {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.fh-lado {
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.fh-lado.frente {
+  transform: translateZ(calc(var(--tam) * 0.018));
+}
+
+.fh-lado.verso {
+  transform: rotateY(180deg) translateZ(calc(var(--tam) * 0.018));
+}
+
+.fh-face {
   display: block;
   width: 100%;
   height: 100%;
+  /* de lado, a face pega menos luz */
+  filter: brightness(calc(0.72 + var(--lado) * 0.28));
 }
 
-/* o reflexo da luz passando pelo metal, de tempos em tempos */
-.fh-moeda::after {
-  content: "";
+/* a espessura: discos empilhados com a cor da serrilha */
+.fh-borda {
+  inset: 0.4%;
+  background: repeating-conic-gradient(#7a5220 0 1.1deg, #d8a956 1.1deg 2.25deg);
+  transform: translateZ(calc(var(--z) * var(--tam) * 0.0045));
+}
+
+/* o reflexo, que corre pela face conforme a moeda gira */
+.fh-brilho {
   position: absolute;
-  inset: 2%;
+  inset: 0;
   border-radius: 50%;
-  background: linear-gradient(115deg, transparent 38%, rgba(255, 248, 225, 0.55) 48%, rgba(255, 248, 225, 0.12) 54%, transparent 62%) no-repeat;
-  background-size: 260% 100%;
-  background-position: 130% 0;
+  background: linear-gradient(115deg, transparent 36%, rgba(255, 248, 225, 0.6) 47%, rgba(255, 248, 225, 0.12) 54%, transparent 64%) no-repeat;
+  background-size: 300% 100%;
+  background-position: calc(110% - var(--brilho) * 1.2) 0;
   mix-blend-mode: soft-light;
-  animation: fh-reflexo 7s ease-in-out 1.2s infinite;
   pointer-events: none;
 }
 
-@keyframes fh-reflexo {
-  0% { background-position: 130% 0; }
-  30%, 100% { background-position: -30% 0; }
+/* a sombra no chão: afina quando a moeda fica de lado */
+.fh-moeda-chao {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--tam) + 0.6rem);
+  width: calc(var(--tam) * (0.25 + var(--lado) * 0.6));
+  height: calc(var(--tam) * 0.09);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(10, 5, 1, 0.55), rgba(10, 5, 1, 0.22) 60%, transparent);
+  filter: blur(6px);
+  transform: translateX(-50%);
+}
+
+[data-tema="claro"] .fh-moeda-chao {
+  background: radial-gradient(closest-side, rgba(60, 34, 8, 0.35), rgba(60, 34, 8, 0.12) 60%, transparent);
+}
+
+.fh-moeda-dica {
+  position: absolute;
+  inset: auto 0 0;
+  margin: 0;
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--texto-3);
+  transition: opacity 0.6s;
+}
+
+.fh-moeda.mexeu .fh-moeda-dica {
+  opacity: 0;
 }
 
 .fhm-curva {
@@ -4070,7 +4146,6 @@ a.mais {
   letter-spacing: 0.32em;
   text-transform: uppercase;
   fill: #4e300c;
-  /* gravado: luz embaixo, sombra em cima */
   paint-order: stroke;
   stroke: rgba(255, 240, 200, 0.45);
   stroke-width: 0.6px;
@@ -4089,8 +4164,6 @@ a.mais {
 
 .fhm-num {
   font-family: var(--serifa);
-  font-size: 66px;
-  fill: url(#fhm-num);
 }
 
 .fhm-num.sombra {
@@ -4109,13 +4182,6 @@ a.mais {
   font-weight: 800;
   letter-spacing: 0.34em;
   fill: #5a3810;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fh-moeda::after {
-    animation: none;
-    opacity: 0;
-  }
 }
 
 .botao-fh {

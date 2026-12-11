@@ -172,6 +172,7 @@ function desenhar() {
   // numa prévia (?agora= ou ?semana=) o relógio de verdade não faz sentido
   if (E.fase === "antes" && !E.teste) contagemRegressiva($("#fh-relogio"), E.inicio);
   if (E.fase === "durante" && !E.teste) contagemRegressiva($("#fh-relogio"), E.fim);
+  girarMoeda($(".fh-moeda"));
 }
 
 function capa(cfg) {
@@ -394,7 +395,7 @@ function secaoCaminho() {
 function secaoPremios(cfg) {
   return `
     <section class="secao secao-pagina fh-secao fh-premios" aria-labelledby="fh-premios">
-      <div class="fh-moeda" aria-hidden="true">${moeda()}</div>
+      ${moeda()}
       <div>
         <h2 id="fh-premios">${t("O que vem com os 100 km")}</h2>
         <ul class="fh-lista simples">
@@ -408,50 +409,162 @@ function secaoPremios(cfg) {
     </section>`;
 }
 
-// A moeda, desenhada em SVG: borda serrilhada, aro em relevo, campo rebaixado, texto em curva
-// gravado no metal e o "100" em alto-relevo. O brilho que passa por cima fica no CSS (.fh-moeda::after).
-function moeda() {
+// ------------------------------------------------------------------ a moeda
+// Duas faces em SVG (borda serrilhada, aro em relevo, campo rebaixado, texto em curva gravado e o
+// número em alto-relevo) e uma borda com espessura, montadas em 3D. Arrastar gira; ao soltar, ela segue
+// no embalo e assenta na face mais próxima. Dois cliques (ou Enter) viram a moeda; as setas giram.
+const ESPESSURA = 8; // camadas da borda
+
+function faceMoeda(lado, { cima, baixo, centro, rodape, tamCentro = 66 }) {
+  const id = (n) => `fhm-${lado}-${n}`;
   const serrilha = Array.from({ length: 160 }, (_, i) => {
     const a = (i / 160) * Math.PI * 2;
     const c = Math.cos(a), s = Math.sin(a);
     return `M${(120 + c * 113).toFixed(2)} ${(120 + s * 113).toFixed(2)}L${(120 + c * 119).toFixed(2)} ${(120 + s * 119).toFixed(2)}`;
   }).join("");
-  const numero = (cls, dx, dy) => `<text class="${cls}" x="${120 + dx}" y="${139 + dy}" text-anchor="middle">100</text>`;
+  const numero = (cls, dx, dy) => `<text class="${cls}" x="${120 + dx}" y="${120 + tamCentro * 0.29 + dy}" text-anchor="middle" style="font-size:${tamCentro}px"${cls === "fhm-num" ? ` fill="url(#${id("num")})"` : ""}>${centro}</text>`;
   return `
-    <svg viewBox="0 0 240 240" role="presentation">
+    <svg class="fh-face ${lado}" viewBox="0 0 240 240" role="presentation">
       <defs>
-        <linearGradient id="fhm-borda" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="${id("borda")}" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#f9e4ad"/><stop offset=".45" stop-color="#b8863a"/><stop offset="1" stop-color="#5c3a12"/>
         </linearGradient>
-        <linearGradient id="fhm-aro" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="${id("aro")}" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#fff3cf"/><stop offset=".35" stop-color="#e2b866"/><stop offset=".7" stop-color="#a8762f"/><stop offset="1" stop-color="#6f4817"/>
         </linearGradient>
-        <linearGradient id="fhm-campo" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="${id("campo")}" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#a87634"/><stop offset=".5" stop-color="#d9ac5c"/><stop offset="1" stop-color="#f0cf86"/>
         </linearGradient>
-        <radialGradient id="fhm-luz" cx=".34" cy=".28" r=".75">
+        <radialGradient id="${id("luz")}" cx=".34" cy=".28" r=".75">
           <stop offset="0" stop-color="#fff6dc" stop-opacity=".75"/><stop offset=".35" stop-color="#ffe9b0" stop-opacity=".18"/><stop offset="1" stop-color="#3a2208" stop-opacity=".28"/>
         </radialGradient>
-        <linearGradient id="fhm-num" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="${id("num")}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#fff0c4"/><stop offset=".55" stop-color="#d7a552"/><stop offset="1" stop-color="#8a5b1f"/>
         </linearGradient>
-        <path id="fhm-cima" d="M 120 120 m -82 0 a 82 82 0 0 1 164 0"/>
-        <path id="fhm-baixo" d="M 120 120 m -91 0 a 91 91 0 0 0 182 0"/>
+        <path id="${id("cima")}" d="M 120 120 m -82 0 a 82 82 0 0 1 164 0"/>
+        <path id="${id("baixo")}" d="M 120 120 m -91 0 a 91 91 0 0 0 182 0"/>
       </defs>
-      <circle cx="120" cy="120" r="119.5" fill="url(#fhm-borda)"/>
+      <circle cx="120" cy="120" r="119.5" fill="url(#${id("borda")})"/>
       <path d="${serrilha}" stroke="#4a2c0c" stroke-opacity=".45" stroke-width="1.1"/>
-      <circle cx="120" cy="120" r="112" fill="url(#fhm-aro)"/>
-      <circle cx="120" cy="120" r="101" fill="url(#fhm-campo)"/>
+      <circle cx="120" cy="120" r="112" fill="url(#${id("aro")})"/>
+      <circle cx="120" cy="120" r="101" fill="url(#${id("campo")})"/>
       <circle cx="120" cy="120" r="101" fill="none" stroke="#5a3810" stroke-opacity=".5" stroke-width="1.2"/>
-      <circle cx="120" cy="120" r="100" fill="url(#fhm-luz)"/>
+      <circle cx="120" cy="120" r="100" fill="url(#${id("luz")})"/>
       <circle cx="120" cy="120" r="95" fill="none" stroke="#6b4413" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 5.2"/>
-      <text class="fhm-curva"><textPath href="#fhm-cima" startOffset="50%" text-anchor="middle">The Final Hundred</textPath></text>
-      <text class="fhm-curva baixo"><textPath href="#fhm-baixo" startOffset="50%" text-anchor="middle">Earned · Never given</textPath></text>
+      <text class="fhm-curva"><textPath href="#${id("cima")}" startOffset="50%" text-anchor="middle">${cima}</textPath></text>
+      <text class="fhm-curva baixo"><textPath href="#${id("baixo")}" startOffset="50%" text-anchor="middle">${baixo}</textPath></text>
       <text class="fhm-estrela" x="34" y="124" text-anchor="middle">✦</text>
       <text class="fhm-estrela" x="206" y="124" text-anchor="middle">✦</text>
       ${numero("fhm-num sombra", 1.4, 1.8)}${numero("fhm-num luz", -0.9, -0.9)}${numero("fhm-num", 0, 0)}
       <line x1="96" y1="152" x2="144" y2="152" stroke="#6b4413" stroke-opacity=".6" stroke-width="1"/>
       <line x1="96" y1="153" x2="144" y2="153" stroke="#fff3cf" stroke-opacity=".5" stroke-width="1"/>
-      <text class="fhm-km" x="120" y="171" text-anchor="middle">KM · 2026</text>
+      <text class="fhm-km" x="120" y="171" text-anchor="middle">${rodape}</text>
     </svg>`;
+}
+
+function moeda() {
+  const numero = esc(P.final_hundred?.numero || "");
+  const frente = faceMoeda("frente", { cima: "The Final Hundred", baixo: "Earned · Never given", centro: "100", rodape: "KM · 2026" });
+  const verso = faceMoeda("verso", { cima: "The Oceanthief Run", baixo: "14 – 20 · XII · 2026", centro: numero, rodape: "Nº DE PEITO", tamCentro: 58 });
+  const borda = Array.from({ length: ESPESSURA }, (_, i) => `<i class="fh-borda" style="--z:${(i - (ESPESSURA - 1) / 2).toFixed(1)}"></i>`).join("");
+  return `
+    <div class="fh-moeda" tabindex="0" role="img" aria-label="${esc(t("Moeda The Final Hundred. Arraste para girar; Enter vira a moeda."))}">
+      <div class="fh-moeda-chao" aria-hidden="true"></div>
+      <div class="fh-moeda-corpo" aria-hidden="true">
+        ${borda}
+        <div class="fh-lado frente">${frente}<i class="fh-brilho"></i></div>
+        <div class="fh-lado verso">${verso}<i class="fh-brilho"></i></div>
+      </div>
+      <p class="fh-moeda-dica" aria-hidden="true">${t("arraste para girar")}</p>
+    </div>`;
+}
+
+function girarMoeda(el) {
+  if (!el) return;
+  const corpo = el.querySelector(".fh-moeda-corpo");
+  const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let rotY = -18, rotX = 8, velY = 0, velX = 0, arrastando = false, ultimoX = 0, ultimoY = 0, ultimoT = 0, mexeu = false, quadro = 0;
+  const inicio = performance.now();
+
+  const pintar = () => {
+    corpo.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+    // a luz e a sombra acompanham o giro: de lado a moeda escurece e a sombra no chão afina
+    const lado = Math.abs(Math.cos((rotY * Math.PI) / 180));
+    el.style.setProperty("--brilho", `${(((rotY % 360) + 360) % 360) / 3.6}%`);
+    el.style.setProperty("--lado", lado.toFixed(3));
+  };
+
+  const assentar = () => {
+    // a face mais próxima de frente (0°, 180°, 360°...)
+    const alvo = Math.round(rotY / 180) * 180;
+    return { alvo };
+  };
+
+  const animar = (agora) => {
+    if (!el.isConnected) return;
+    if (!arrastando) {
+      if (Math.abs(velY) > 0.05 || Math.abs(velX) > 0.05) {
+        rotY += velY;
+        rotX = Math.max(-35, Math.min(35, rotX + velX));
+        velY *= 0.955;
+        velX *= 0.9;
+      } else if (mexeu) {
+        // sem embalo: assenta na face mais próxima e endireita, como uma mola
+        const { alvo } = assentar();
+        rotY += (alvo - rotY) * 0.08;
+        rotX += (0 - rotX) * 0.08;
+      } else if (!calmo) {
+        // parada, ainda sem ninguém mexer: balança de leve para mostrar que é de mexer
+        const s = (agora - inicio) / 1000;
+        rotY = -18 + Math.sin(s * 0.9) * 22;
+        rotX = 8 + Math.sin(s * 0.6) * 4;
+      }
+    }
+    pintar();
+    quadro = requestAnimationFrame(animar);
+  };
+
+  el.addEventListener("pointerdown", (ev) => {
+    arrastando = true;
+    mexeu = true;
+    el.classList.add("mexeu");
+    el.setPointerCapture(ev.pointerId);
+    ultimoX = ev.clientX; ultimoY = ev.clientY; ultimoT = ev.timeStamp;
+    velY = velX = 0;
+  });
+  el.addEventListener("pointermove", (ev) => {
+    if (!arrastando) return;
+    const dx = ev.clientX - ultimoX, dy = ev.clientY - ultimoY;
+    const dt = Math.max(1, ev.timeStamp - ultimoT);
+    rotY += dx * 0.6;
+    rotX = Math.max(-35, Math.min(35, rotX - dy * 0.35));
+    // velocidade em graus por quadro (16 ms), para o embalo ao soltar
+    velY = calmo ? 0 : ((dx * 0.6) / dt) * 16;
+    velX = calmo ? 0 : ((-dy * 0.35) / dt) * 16;
+    ultimoX = ev.clientX; ultimoY = ev.clientY; ultimoT = ev.timeStamp;
+  });
+  const soltar = () => (arrastando = false);
+  el.addEventListener("pointerup", soltar);
+  el.addEventListener("pointercancel", soltar);
+  const virar = (sentido = 1) => {
+    mexeu = true;
+    el.classList.add("mexeu");
+    if (calmo) rotY = Math.round(rotY / 180) * 180 + 180 * sentido;
+    else velY = 9.2 * sentido; // o embalo leva uns 180° e assenta
+  };
+  el.addEventListener("dblclick", () => virar(1));
+  el.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); virar(1); }
+    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      mexeu = true;
+      el.classList.add("mexeu");
+      velY = 0;
+      rotY += ev.key === "ArrowRight" ? 30 : -30;
+    }
+  });
+
+  pintar();
+  cancelAnimationFrame(quadro);
+  quadro = requestAnimationFrame(animar);
 }
