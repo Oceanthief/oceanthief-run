@@ -6,7 +6,7 @@
 // Cada figura é desenhada num <canvas> de 1080 px de largura (a altura muda de uma para outra) e sai
 // em PNG pelo canvas.toBlob, que já guarda a transparência.
 import {
-  chaveDia, dataCurta, dataLonga, distValor, elev, grupoDe, hora, LOCALE, NOMES_ESFORCO, num, relogio, rotuloDist, semAcento, t, trechosRota,
+  chaveDia, DIAS_CURTOS, dataCurta, dataLonga, distValor, elev, grupoDe, hora, LOCALE, NOMES_ESFORCO, num, relogio, rotuloDist, semAcento, t, trechosRota,
 } from "./comum.js";
 
 export const LARGURA = 1080;
@@ -40,6 +40,7 @@ export function dadosDoTreino({ T, S, P, atividades, evolucao, anterior }) {
     meta: metaDoAno(P, T.data.getFullYear()),
     evolucao,
     anterior,
+    fh: P?.final_hundred || null,
   };
 }
 const BRANCO = "#FFFFFF";
@@ -1692,10 +1693,160 @@ function figMelhorKm(D, op) {
   return c;
 }
 
+// ------------------------------------------------------------- The Final Hundred
+// A figura do desafio da DOPA (100 km em 7 dias): a logo deles, o total da semana até este treino em
+// número grande, a régua dos 100 km, a grade dos sete dias (como o simulador da página do desafio),
+// os números do treino, o número de peito e o "Earned. Never given.". Só aparece nos treinos da
+// semana do desafio (ou com ?semana=AAAA-MM-DD no endereço, para ver antes).
+const VALEM_FH = new Set(["Run", "TrailRun", "VirtualRun"]);
+const valeFh = (a) => VALEM_FH.has(a.t) && !a.ma && a.m > 0;
+const somaDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+
+function semanaFh(D) {
+  const cfg = D.fh;
+  if (!cfg?.inicio) return null;
+  const teste = new URLSearchParams(location.search).get("semana");
+  const inicio = /^\d{4}-\d{2}-\d{2}$/.test(teste || "") ? teste : cfg.inicio;
+  const dias = Array.from({ length: 7 }, (_, i) => chaveDia(somaDias(new Date(`${inicio}T12:00`), i)));
+  const hoje = chaveDia(D.data);
+  if (!dias.includes(hoje)) return null;
+  return { cfg, dias, hoje, meta: (cfg.meta_km || 100) * 1000 };
+}
+
+function prontaFh(D) {
+  const S = semanaFh(D);
+  return !!S && VALEM_FH.has(D.a.t) && !D.a.ma && D.a.m > 0;
+}
+
+// a logo da DOPA na cor pedida (o arquivo é branco; a cor entra por cima, só onde há logo)
+function logoNaCor(img, cor, h) {
+  const w = Math.round((img.naturalWidth / img.naturalHeight) * h);
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(img, 0, 0, w, h);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = cor;
+  ctx.fillRect(0, 0, w, h);
+  return c;
+}
+
+function figFinalHundred(D, op) {
+  const S = semanaFh(D);
+  const fimTreino = D.data.getTime() + 1000;
+  // as corridas da semana até este treino (inclusive), com a do próprio treino garantida
+  const lista = D.atividades.filter((a) => valeFh(a) && S.dias.includes(a.dia) && a.data.getTime() < fimTreino && a.id !== D.a.id);
+  const este = { m: D.a.m, s: tempoDe(D.a), dia: S.hoje, data: D.data };
+  const todas = [...lista, este];
+  const porDia = S.dias.map((k) => todas.filter((a) => a.dia === k).reduce((s, a) => s + a.m, 0));
+  const total = porDia.reduce((s, m) => s + m, 0);
+  const idx = S.dias.indexOf(S.hoje);
+  const feito = total >= S.meta * 0.995;
+
+  const c = novaTela(1180);
+  const p = pincel(c, op);
+  const { ctx } = p;
+  p.grade();
+
+  // topo: a logo da DOPA à esquerda; o nome do desafio e o ano à direita
+  const img = logoDopa;
+  if (img?.complete && img.naturalWidth) {
+    const lg = logoNaCor(img, BRANCO, 64);
+    ctx.save();
+    if (op.sombra) {
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 2;
+    }
+    ctx.drawImage(lg, M, 44);
+    ctx.restore();
+  } else p.texto("DOPA", M, 104, { tam: 72, peso: 700, espaco: 10 });
+  p.texto("THE FINAL HUNDRED", LARGURA - M, 76, { tam: 40, peso: 700, cor: p.acento, espaco: 3, alinhar: "right" });
+  p.texto(`${S.cfg.inicio.slice(8, 10)}–${S.cfg.fim?.slice(8, 10) || ""}.${S.cfg.inicio.slice(5, 7)} · ${S.cfg.inicio.slice(0, 4)}`, LARGURA - M, 112, { tam: 28, peso: 600, alinhar: "right", espaco: 3, alpha: 0.9 });
+  p.linha([[M, 150], [LARGURA - M, 150]], { larg: 2, alpha: 0.85 });
+
+  // o dia e o nome do treino
+  const rotDia = `${MAIUSC(t("Dia"))} ${idx + 1}/7`;
+  const wDia = p.medir(rotDia, { tam: 34, peso: 700, espaco: 2 });
+  p.caixa(M - 6, 178, wDia + 20, 48, { larg: 0, preencher: p.acento });
+  p.texto(rotDia, M + 4, 216, { tam: 34, peso: 700, espaco: 2, cor: "#111111" });
+  p.texto(limparNome(D.a.n), M + wDia + 34, 216, { tam: 34, peso: 600, espaco: 2, max: LARGURA - 2 * M - wDia - 40 - 220 });
+  p.texto(dataTxt(D.data), LARGURA - M, 216, { tam: 30, peso: 600, espaco: 2, alinhar: "right", alpha: 0.9 });
+
+  // o total da semana, grande, com a meta ao lado
+  const valor = num(total / 1000, total >= 99500 ? 0 : 1);
+  const w = p.texto(valor, M - 8, 500, { tam: 290, peso: 700 });
+  p.texto(`/${num(S.meta / 1000)}`, M + w + 14, 420, { tam: 110, peso: 700, cor: p.acento });
+  p.texto("KM", M + w + 18, 498, { tam: 70, peso: 700, cor: p.acento, espaco: 2 });
+  const falta = Math.max(0, S.meta - total);
+  const recado = feito ? MAIUSC(t("100 km feitos. A moeda é sua.")) : `${MAIUSC(t("Faltam"))} ${num(falta / 1000, 1)} KM`;
+  p.texto(recado, LARGURA - M, 498, { tam: 40, peso: 700, alinhar: "right", espaco: 2, cor: feito ? p.acento : BRANCO, max: 360 });
+
+  // a régua dos 100 km: um trecho por dia, os quartos marcados
+  const r0 = M, r1 = LARGURA - M, ry = 560, rh = 26;
+  const xKm = (m) => r0 + (Math.min(m, S.meta) / S.meta) * (r1 - r0);
+  p.caixa(r0, ry, r1 - r0, rh, { larg: 2, alpha: 0.9 });
+  let acum = 0;
+  porDia.forEach((m, i) => {
+    if (!m) return;
+    const xa = xKm(acum);
+    acum += m;
+    const xb = xKm(acum);
+    p.caixa(xa, ry, Math.max(2, xb - xa), rh, { larg: 0, preencher: i === idx ? p.acento : BRANCO, alphaFundo: i === idx ? 1 : 0.55 });
+    if (xb < r1 - 2) p.linha([[xb, ry], [xb, ry + rh]], { larg: 3, cor: "#111111", alpha: 0.9, comSombra: false });
+  });
+  [0.25, 0.5, 0.75].forEach((f) => {
+    const x = r0 + f * (r1 - r0);
+    p.linha([[x, ry + rh + 6], [x, ry + rh + 18]], { larg: 2, alpha: 0.8 });
+    p.texto(num(f * S.meta / 1000), x, ry + rh + 50, { tam: 26, peso: 600, alinhar: "center", alpha: 0.85 });
+  });
+  p.texto("0", r0, ry + rh + 50, { tam: 26, peso: 600, alpha: 0.85 });
+  p.texto(num(S.meta / 1000), r1, ry + rh + 50, { tam: 26, peso: 600, alinhar: "right", alpha: 0.85 });
+
+  // a grade dos sete dias
+  const gy = 690, gh = 150, cw = (LARGURA - 2 * M) / 7;
+  S.dias.forEach((k, i) => {
+    const x = M + i * cw;
+    const atual = i === idx;
+    const futuro = i > idx;
+    p.caixa(x, gy, cw, gh, { larg: 2, alpha: 0.85, preencher: atual ? p.acento : null, alphaFundo: 1 });
+    const cor = atual ? "#111111" : BRANCO;
+    const d = new Date(`${k}T12:00`);
+    p.texto(MAIUSC(DIAS_CURTOS[(d.getDay() + 6) % 7]), x + 14, gy + 40, { tam: 28, peso: 700, espaco: 2, cor, alpha: futuro ? 0.6 : 1 });
+    p.texto(k.slice(8, 10), x + cw - 14, gy + 40, { tam: 24, peso: 600, alinhar: "right", cor, alpha: futuro ? 0.5 : 0.85 });
+    const km = futuro ? "–" : porDia[i] ? num(porDia[i] / 1000, 1) : "0";
+    p.texto(km, x + 14, gy + 118, { tam: 62, peso: 700, cor, alpha: futuro ? 0.5 : 1, max: cw - 28 });
+  });
+
+  // os números deste treino
+  const tres = [
+    { valor: distTxt(D.a.m), rotulo: t("Hoje") },
+    MEDIDAS.tempo(D),
+    MEDIDAS.ritmo(D),
+  ].filter(Boolean);
+  const xs = [M, LARGURA / 2, LARGURA - M];
+  const al = ["left", "center", "right"];
+  tres.forEach((med, i) => {
+    p.texto(MAIUSC(med.valor), xs[i], 960, { tam: 76, peso: 700, alinhar: al[i], max: 320 });
+    p.texto(MAIUSC(med.rotulo), xs[i], 1000, { tam: 28, peso: 600, alinhar: al[i], espaco: 1.5, alpha: 0.92 });
+  });
+
+  // o pé: o número de peito e o lema
+  p.linha([[M, 1050], [LARGURA - M, 1050]], { larg: 2, alpha: 0.85 });
+  const peito = `Nº ${S.cfg.numero || ""}`.trim();
+  const wp = p.medir(peito, { tam: 52, peso: 700, espaco: 3 });
+  p.caixa(M, 1076, wp + 36, 76, { larg: 3, alpha: 1 });
+  p.texto(peito, M + 18, 1136, { tam: 52, peso: 700, espaco: 3 });
+  p.texto("EARNED. NEVER GIVEN.", LARGURA - M, 1132, { tam: 46, peso: 700, alinhar: "right", espaco: 4, cor: p.acento });
+  return c;
+}
+
 // --------------------------------------------------------------- catálogo
 // `pronta(D)`: se o treino tem o que a figura precisa. Uma figura nova pode entrar com `nova: true`:
 // fica escondida no site e só aparece com ?figuras=novas no endereço do treino, até ser aprovada.
 export const FIGURAS = [
+  { id: "finalhundred", nome: () => "The Final Hundred", pronta: prontaFh, desenhar: figFinalHundred },
   { id: "resumo", nome: () => t("Resumo"), pronta: (D) => D.a.m > 0 && D.a.s > 0, desenhar: (D, op) => figResumo(D, op, ["tempo", "distancia", "ritmo", "fc", "subida", "cadencia", "potencia", "calorias"]) },
   { id: "destaque", nome: () => t("Distância em destaque"), pronta: (D) => D.a.m > 0 && D.a.s > 0, desenhar: figDestaque },
   { id: "tecnico", nome: () => t("Resumo técnico"), pronta: (D) => medidas(D, ["esforco", "potencia", "potenciaPond", "cadencia", "fcmax", "energia", "calorias", "temperatura"], 6).length >= 4, desenhar: (D, op) => figResumo(D, op, ["esforco", "potencia", "potenciaPond", "cadencia", "fcmax", "energia", "calorias", "temperatura"]) },
@@ -1722,6 +1873,8 @@ export const FIGURAS = [
 ];
 
 // o PNG da figura (para baixar, copiar ou compartilhar)
+let logoDopa = null;
+
 export const pngDe = (canvas) => new Promise((r) => canvas.toBlob(r, "image/png"));
 
 // espera a letra condensada carregar: sem ela, o canvas desenharia com a letra reserva
@@ -1738,7 +1891,13 @@ export async function carregarFonte() {
       document.head.append(folha);
     });
   }
+  // a logo da DOPA, da figura do The Final Hundred
+  if (!logoDopa) {
+    logoDopa = new Image();
+    logoDopa.src = "assets/img/dopa.png";
+  }
   await Promise.all([
+    logoDopa.decode().catch(() => {}),
     ...[500, 600, 700].map((p) => document.fonts.load(`${p} 40px "Barlow Condensed"`)),
     // a Barlow sem condensar, dos splits no estilo da pista
     document.fonts.load('400 40px "Barlow"'),
