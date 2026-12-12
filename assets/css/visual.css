@@ -4950,3 +4950,387 @@ a.mais {
     grid-template-columns: auto 1fr;
   }
 }
+
+/* ================================================== Plano: alvos, aderência, hoje e calendário
+   (plano.js + treinos-plano.js). Cada treino ganha o tipo, o ritmo alvo e a zona de FC; depois de feito,
+   a corrida do Strava que casou com ele e um selo com a situação. No topo, o treino de hoje e a aderência;
+   no fim, os ritmos de treino e o botão de assinar o calendário. */
+
+/* aviso de rascunho (só com ?rascunho=ver) */
+.pl-rascunho {
+  margin: 1rem 0 0;
+  padding: 0.7rem 1rem;
+  border: 1px dashed var(--linha-forte);
+  border-radius: var(--raio-p);
+  color: var(--texto-2);
+  font-size: 0.875rem;
+}
+
+.pl-rascunho b {
+  margin-right: 0.35rem;
+  color: var(--destaque-tx);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* o treino de hoje */
+.pl-hoje {
+  margin: 1.5rem 0 0;
+  padding: 1.1rem 1.25rem 1.2rem;
+  border: 1px solid var(--linha);
+  border-left: 4px solid var(--destaque);
+  border-radius: var(--raio-p);
+  background: color-mix(in srgb, var(--destaque) 7%, var(--painel));
+}
+
+.pl-hoje.descanso {
+  border-left-color: var(--linha-forte);
+  background: var(--painel);
+}
+
+.pl-hoje.st-feito,
+.pl-hoje.st-trocado {
+  border-left-color: var(--fase-construcao);
+}
+
+.pl-hoje-rotulo {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--destaque-tx);
+}
+
+.pl-hoje-rotulo span {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--texto-3);
+}
+
+.pl-hoje h2 {
+  margin: 0.35rem 0 0.5rem;
+  font-size: clamp(1.9rem, 5vw, 2.6rem);
+}
+
+.pl-hoje-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0 0 0.6rem;
+  color: var(--texto-2);
+}
+
+.pl-hoje-linha b {
+  font-size: 1.15rem;
+  color: var(--texto);
+}
+
+.pl-hoje-linha .selo-chave {
+  margin-left: 0;
+}
+
+.pl-hoje-alvo {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--linha);
+  font-weight: 650;
+}
+
+.pl-hoje-alvo span {
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding-top: 0.1rem;
+}
+
+.pl-hoje-alvo.fc {
+  font-weight: 500;
+  color: var(--texto-2);
+}
+
+.pl-hoje-detalhe {
+  margin: 0.5rem 0 0;
+  color: var(--texto-3);
+  font-size: 0.875rem;
+}
+
+.pl-hoje-feito {
+  margin: 0.75rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--linha);
+  font-size: 0.9375rem;
+}
+
+.pl-hoje-feito a,
+.treinos-semana .feito-treino a {
+  font-weight: 650;
+}
+
+@media (max-width: 600px) {
+  .pl-hoje-alvo {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}
+
+/* no computador, o texto à esquerda e os alvos à direita */
+@media (min-width: 900px) {
+  .pl-hoje:not(.descanso) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 2.5rem;
+    align-items: end;
+  }
+
+  .pl-hoje-texto .pl-hoje-linha {
+    margin-bottom: 0;
+  }
+}
+
+.pl-hoje-alvos {
+  margin-top: 0.6rem;
+}
+
+.pl-hoje-alvos:empty {
+  display: none;
+}
+
+/* aderência: três números */
+.pl-numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.pl-numero {
+  padding: 1rem 1.15rem 1.05rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-p);
+  background: var(--painel);
+}
+
+.pl-numero dt {
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+}
+
+.pl-numero dd {
+  margin: 0.15rem 0 0;
+  font-weight: 650;
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.pl-numero p {
+  margin: 0.35rem 0 0;
+  color: var(--texto-2);
+  font-size: 0.8125rem;
+}
+
+/* cada treino da semana: tipo, alvo, FC, a corrida que casou e a situação */
+.treinos-semana .alvos,
+.treinos-semana .feito-treino {
+  grid-column: 2 / -1;
+}
+
+.treinos-semana .alvos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.3rem;
+  font-size: 0.8125rem;
+}
+
+.tipo-treino {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  color: var(--texto-2);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.treinos-semana .alvo-ritmo {
+  font-weight: 650;
+  color: var(--texto);
+}
+
+.treinos-semana .alvo-fc {
+  color: var(--texto-3);
+}
+
+.treinos-semana .feito-treino {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--linha);
+  font-size: 0.8125rem;
+  color: var(--texto-2);
+}
+
+.treinos-semana .feito-treino .medidas,
+.pl-hoje-feito .medidas {
+  color: var(--texto-3);
+}
+
+.feito-treino .medidas > span,
+.pl-hoje-feito .medidas > span {
+  white-space: nowrap;
+}
+
+.treinos-semana .no-alvo,
+.pl-hoje-feito .no-alvo {
+  color: var(--texto-2);
+  font-weight: 650;
+}
+
+.treinos-semana .km {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+
+/* o selo da situação: feito (verde), trocado de dia (azul), parcial (oliva), perdido (tracejado), hoje (cheio) */
+.st {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.st.st-feito {
+  color: var(--fase-construcao);
+}
+
+.st.st-trocado {
+  color: var(--frio);
+}
+
+.st.st-parcial {
+  color: color-mix(in srgb, var(--fase-polimento) 70%, var(--texto));
+}
+
+.st.st-perdido {
+  color: var(--texto-3);
+  border-style: dashed;
+}
+
+.st.st-hoje {
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+[data-tema="escuro"] .st.st-feito {
+  color: #3fbf93;
+}
+
+[data-tema="escuro"] .st.st-trocado {
+  color: #7aa8e0;
+}
+
+.treinos-semana li.hoje {
+  background: color-mix(in srgb, var(--destaque) 10%, var(--fundo-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destaque) 55%, transparent);
+}
+
+.treinos-semana li.st-perdido .titulo,
+.treinos-semana li.st-perdido .alvo-ritmo {
+  color: var(--texto-2);
+}
+
+/* a aderência no topo de cada semana aberta */
+.pl-semana-ader {
+  margin: 0 0 0.75rem;
+  color: var(--texto-2);
+  font-size: 0.875rem;
+}
+
+/* cada pedaço fica inteiro numa linha: a quebra só acontece entre um e outro */
+.pl-semana-ader span {
+  white-space: nowrap;
+}
+
+/* ritmos de treino e calendário */
+.pl-extras {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 900px) {
+  .pl-extras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.pl-cartao {
+  padding: 1.2rem 1.25rem 1.3rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--painel);
+}
+
+.pl-cartao h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+}
+
+.pl-cartao > p {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 0.9rem;
+}
+
+.pl-ritmos ul {
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0;
+}
+
+.pl-ritmos li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.pl-ritmos li b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.pl-ritmos .pl-unidade {
+  margin-top: 0.4rem;
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+}
+
+.pl-assinar {
+  text-decoration: none;
+}
+
+.pl-cal-outros {
+  margin-top: 0.9rem !important;
+  font-size: 0.8125rem !important;
+  color: var(--texto-3) !important;
+}

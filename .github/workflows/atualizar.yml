@@ -80,15 +80,16 @@ jobs:
           if [ -f CNAME ]; then cp CNAME _site/; fi
 
       # O GitHub Pages deixa o navegador guardar os arquivos por 10 minutos.
-      # Com uma etiqueta que muda quando o código muda, a versão nova aparece na hora.
+      # Com uma etiqueta que muda quando o código muda, a versão nova aparece na hora (nomes com hífen também,
+      # como evolucao-treino.js).
       - name: Etiquetar a versão do CSS e dos scripts
         working-directory: _site
         run: |
           V=$(cat assets/css/*.css assets/js/*.js *.html | sha1sum | cut -c1-10)
-          sed -i -E "s#(assets/(css|js)/[a-z]+\.(css|js))\"#\1?v=$V\"#g" *.html
-          sed -i -E "s#from \"\./([a-z]+)\.js\"#from \"./\1.js?v=$V\"#g" assets/js/*.js
+          sed -i -E "s#(assets/(css|js)/[a-z-]+\.(css|js))\"#\1?v=$V\"#g" *.html
+          sed -i -E "s#from \"\./([a-z-]+)\.js\"#from \"./\1.js?v=$V\"#g" assets/js/*.js
           # e os módulos carregados só quando precisa: import("./compartilhar.js")
-          sed -i -E "s#import\(\"\./([a-z]+)\.js\"\)#import(\"./\1.js?v=$V\")#g" assets/js/*.js
+          sed -i -E "s#import\(\"\./([a-z-]+)\.js\"\)#import(\"./\1.js?v=$V\")#g" assets/js/*.js
           echo "Versão do código: $V"
 
       # A imagem de prévia de cada treino (og/<id>.jpg, com a rota e os números) é desenhada com o Pillow.
@@ -124,6 +125,23 @@ jobs:
       # Vem depois da etiqueta: as páginas são cópias da atividade.html já etiquetada.
       - name: Páginas de cada treino
         run: python scripts/previas.py _site
+
+      # O plano como calendário (_site/plano.ics), para assinar no celular: cada treino vira um evento de dia
+      # inteiro com o ritmo alvo do momento. É refeito a cada rodada, então os alvos acompanham o VDOT. Um
+      # erro aqui não impede a publicação do site (o passo fica amarelo e o calendário antigo some).
+      - name: Calendário do plano
+        continue-on-error: true
+        run: python scripts/plano_ics.py _site
+
+      # Os treinos dos próximos 14 dias vão para o intervals.icu, que os passa ao Garmin Connect e ao relógio
+      # (veja "Treinos no relógio" no README). Sem os dois segredos, o script avisa e sai sem fazer nada (o
+      # "if" de um passo não enxerga segredos). Uma falha do intervals.icu nunca impede a publicação.
+      - name: Treinos no relógio (intervals.icu)
+        continue-on-error: true
+        env:
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+        run: python scripts/intervals_icu.py
 
       - uses: actions/configure-pages@v6
 
