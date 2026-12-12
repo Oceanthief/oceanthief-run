@@ -174,9 +174,14 @@ function abertura() {
   const frase = (P.frase || []).filter(Boolean);
   const fotos = (P.fotos || []).filter((f) => f?.arquivo).slice(0, 2);
   const temContagem = PLANO?.prova?.data && new Date(PLANO.prova.data) > new Date();
-  // a versão grande da foto ("grande" no perfil.json) só é baixada em telas largas
-  const imagem = (f, tamanhos) =>
-    `<img src="${esc(f.arquivo)}"${f.grande ? ` srcset="${esc(f.arquivo)} 1000w, ${esc(f.grande)} 1920w" sizes="${tamanhos}"` : ""} alt="${esc(tr(f.descricao) || t("Foto de {nome}", { nome: nomeSite(S, P) }))}" decoding="async"${tamanhos.includes("60vw") ? ' fetchpriority="high"' : ""}>`;
+  // a versão grande da foto ("grande" no perfil.json) só é baixada em telas largas; com "webp" (feito pelo
+  // scripts/fotos_webp.py), o navegador baixa o WebP, bem mais leve, e o JPG fica de reserva. A segunda
+  // foto fica abaixo da primeira no celular: espera a página rolar para baixar (loading="lazy").
+  const imagem = (f, tamanhos, principal) => {
+    const webp = f.webp && typeof f.webp === "object" ? Object.entries(f.webp).map(([w, arq]) => `${esc(arq)} ${Number(w)}w`).join(", ") : "";
+    const img = `<img src="${esc(f.arquivo)}"${f.grande ? ` srcset="${esc(f.arquivo)} 1000w, ${esc(f.grande)} 1920w" sizes="${tamanhos}"` : ""} alt="${esc(tr(f.descricao) || t("Foto de {nome}", { nome: nomeSite(S, P) }))}" decoding="async"${principal ? ' fetchpriority="high"' : ' loading="lazy"'}>`;
+    return webp ? `<picture><source type="image/webp" srcset="${webp}" sizes="${tamanhos}">${img}</picture>` : img;
+  };
   // de agora até 3 dias depois do fim, o desafio de dezembro toma o lugar da próxima prova
   const desafio = P.final_hundred ? cartaoCapa(P.final_hundred, A) : null;
   const contagem = desafio
@@ -190,7 +195,7 @@ function abertura() {
   $("#inicio").innerHTML = `
     <div class="capa${fotos.length ? "" : " sem-fotos"}">
       <div class="painel-foto principal">
-        ${fotos[0] ? imagem(fotos[0], "(min-width: 900px) 60vw, 100vw") : ""}
+        ${fotos[0] ? imagem(fotos[0], "(min-width: 900px) 60vw, 100vw", true) : ""}
         <div class="capa-texto">
           <h1 class="titulo-site"><span>${esc(linha1)}</span>${linha2 ? `<span class="cor">${esc(linha2)}</span>` : ""}</h1>
           ${frase.length ? `<p class="mote">${frase.map(linhaFrase).join("")}</p>` : ""}
