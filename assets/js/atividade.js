@@ -128,7 +128,7 @@ function blocoRecordes() {
       })
       : t("Primeira vez nesta distância.");
     return `<li><span class="tr-dist">${esc(NOMES_ESFORCO[r.nome] || r.nome)}</span><span class="tr-tempo">${relogio(r.t)}</span>
-      <span class="tr-detalhe">${antes}${r.oficial ? ` ${t("Vale o tempo oficial da prova.")}` : ""}</span></li>`;
+      <span class="tr-detalhe">${antes}${r.oficial ? ` ${t("Vale o tempo oficial da prova.")}` : ""}${r.teste ? ` ${t("Teste de 3 km: vale o tempo do treino inteiro.")}` : ""}</span></li>`;
   });
   return `<section class="treino-recorde" aria-label="${esc(t("Recorde pessoal"))}">
     <p class="tr-rotulo"><span class="selo-pr">PR</span>${lista.length > 1 ? plural(lista.length, "{n} recorde pessoal neste treino", "{n} recordes pessoais neste treino") : t("Recorde pessoal")}</p>

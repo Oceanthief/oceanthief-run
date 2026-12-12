@@ -791,6 +791,8 @@ const FRASES = {
   "{dif} mais rápido que o recorde anterior, {tempo} em {data}.": ["{dif} faster than the previous record, {tempo} on {data}.", "{dif} más rápido que el récord anterior, {tempo} el {data}."],
   "Primeira vez nesta distância.": ["First time at this distance.", "Primera vez en esta distancia."],
   "Vale o tempo oficial da prova.": ["The official race time counts.", "Cuenta el tiempo oficial de la carrera."],
+  "Teste de 3 km: vale o tempo do treino inteiro.": ["3 km test: the whole workout time counts.", "Test de 3 km: cuenta el tiempo de todo el entrenamiento."],
+  "Teste": ["Test", "Test"],
   "Compartilhar o recorde": ["Share the record", "Compartir el récord"],
   "nesta distância": ["at this distance", "en esta distancia"],
   "Evolução do recorde": ["Record progression", "Evolución del récord"],

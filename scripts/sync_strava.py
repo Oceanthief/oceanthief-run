@@ -20,8 +20,10 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -721,6 +723,15 @@ DIST_RECORDE = ("1K", "3K", "1 mile", "5K", "10K", "15K", "10 mile", "20K", "Hal
 # na meia e na maratona, o tempo da prova conta quando o GPS mediu um pouco menos e o Strava não
 # registrou o trecho (como na tabela de recordes do site): (mínimo, máximo, distância oficial)
 PROVAS_OFICIAIS = {"Half-Marathon": (20800, 21400, 21097), "Marathon": (41700, 42800, 42195)}
+# o teste de 3 km avisado no título: "Teste de 3 km", "teste 3k", "Teste 3.000 m", "3 km test", "prueba de 3 km"
+_TRES = r"(?<![\d.,])(?:3\s*km?|3[.,]?000\s*m)\b"
+TESTE_3K = re.compile(rf"\b(?:teste|test|prueba)\b\D{{0,15}}{_TRES}|{_TRES}\D{{0,15}}\b(?:teste|test|prueba)\b")
+
+
+def eh_teste_3k(a: dict) -> bool:
+    """O título diz que o treino foi um teste de 3 km (sem acento e sem maiúsculas na comparação)."""
+    nome = unicodedata.normalize("NFKD", a.get("name") or "").encode("ascii", "ignore").decode().lower()
+    return bool(TESTE_3K.search(nome))
 
 
 def melhor_trecho(d: list, t: list, alvo: float):
@@ -748,8 +759,11 @@ def tres_km(a: dict, det: dict):
     mudança, ou a enxuta, que tem o tempo ponto a ponto nas corridas com relógio) e confere com os trechos
     que o Strava mediu no mesmo treino. Mais rápido que 3 vezes o melhor 1 km é salto de GPS e não conta;
     treino sem nenhum trecho do Strava (o Strava desconfiou do GPS) também não. Uma corrida inteira de
-    uns 3 km (um teste de 3 km), sem paradas longas, vale pelo tempo total. Atividade inserida à mão não conta."""
-    if a.get("manual"):
+    uns 3 km sem paradas longas vale pelo tempo total. Com "teste de 3 km" no título, a corrida de uns
+    3 km vale pelo tempo total mesmo com paradas ou inserida à mão (o teste na esteira); sem o título,
+    atividade inserida à mão não conta."""
+    teste = eh_teste_3k(a)
+    if a.get("manual") and not teste:
         return None
     candidatos = []
     strava = {e["nome"]: e["t"] for e in det.get("esforcos") or [] if e.get("t")}
@@ -761,23 +775,27 @@ def tres_km(a: dict, det: dict):
             if "2 mile" in strava:
                 x = min(x, strava["2 mile"] * 3000 / 3218.7)
             candidatos.append(x)
-    # o teste de 3 km: a corrida inteira, quando quase não parou (senão é um treino com paradas, não um teste)
-    total, mov = a.get("elapsed_time") or 0, a.get("moving_time") or 0
-    if 2950 <= (a.get("distance") or 0) <= 3150 and total and mov and total <= mov * 1.1 + 30:
+    # o teste de 3 km: a corrida inteira, quando o título avisa ou quando quase não parou
+    # (sem o título, uma corrida de 3 km com paradas é um treino com paradas, não um teste)
+    total, mov, m = a.get("elapsed_time") or 0, a.get("moving_time") or 0, a.get("distance") or 0
+    if teste and 2900 <= m <= 3200 and total:
+        candidatos.append(total)
+    elif 2950 <= m <= 3150 and total and mov and total <= mov * 1.1 + 30:
         candidatos.append(total)
     return round(min(candidatos)) if candidatos else None
 
 
 def marcas_pessoais(atividades: list[dict], detalhes: dict, nao_sao_provas: set) -> tuple[dict, dict, dict]:
     """Os recordes pessoais na linha do tempo, só com as corridas do site (as privadas e as inseridas à
-    mão ficam de fora), na ordem em que foram feitas.
+    mão ficam de fora, menos o teste de 3 km avisado no título), na ordem em que foram feitas.
 
     Devolve o 3 km de cada corrida ({id: segundos}), a posição de cada trecho entre todos os feitos até
     aquele treino ({(id, nome): 1, 2 ou 3}, o "2º melhor" da página do treino) e os recordes batidos em
-    cada treino ({id: [{nome, dist, t, antes: [t, data, id] ou None, oficial?}]})."""
+    cada treino ({id: [{nome, dist, t, antes: [t, data, id] ou None, oficial?, teste?}]}).
+    "teste" marca o 3 km que é o tempo inteiro de um teste avisado no título."""
     tres, marcas = {}, []
     for a in atividades:
-        if tipo(a) not in CORRIDA or a.get("manual"):
+        if tipo(a) not in CORRIDA or (a.get("manual") and not eh_teste_3k(a)):
             continue
         aid = str(a["id"])
         det = detalhes.get(aid) or {}
@@ -790,17 +808,18 @@ def marcas_pessoais(atividades: list[dict], detalhes: dict, nao_sao_provas: set)
         x = tres_km(a, det)
         if x:
             tres[aid] = x
-            marcas.append((quando, aid, "3K", 3000, x, False))
-        if a.get("workout_type") == 1 and aid not in nao_sao_provas and a.get("elapsed_time"):
+            teste = eh_teste_3k(a) and x == round(a.get("elapsed_time") or 0)
+            marcas.append((quando, aid, "3K", 3000, x, "teste" if teste else False))
+        if a.get("workout_type") == 1 and aid not in nao_sao_provas and a.get("elapsed_time") and not a.get("manual"):
             m = a.get("distance") or 0
             for nome, (minimo, maximo, oficial) in PROVAS_OFICIAIS.items():
                 if minimo <= m <= maximo and nome not in nomes:
-                    marcas.append((quando, aid, nome, oficial, a["elapsed_time"], True))
+                    marcas.append((quando, aid, nome, oficial, a["elapsed_time"], "oficial"))
     marcas.sort(key=lambda x: x[0])
     feitos = defaultdict(list)  # os tempos já feitos em cada distância, em ordem
     melhor = {}  # o recorde de cada distância até ali: (tempo, data, id)
     posicao, recordes = {}, defaultdict(list)
-    for quando, aid, nome, dist, t, oficial in marcas:
+    for quando, aid, nome, dist, t, origem in marcas:
         pos = bisect_left(feitos[nome], t) + 1
         if pos <= 3:
             posicao[(aid, nome)] = pos
@@ -808,8 +827,8 @@ def marcas_pessoais(atividades: list[dict], detalhes: dict, nao_sao_provas: set)
         if ant is None or t < ant[0]:
             if nome in DIST_RECORDE:
                 r = {"nome": nome, "dist": dist, "t": t, "antes": list(ant) if ant else None}
-                if oficial:
-                    r["oficial"] = 1
+                if origem:
+                    r[origem] = 1
                 recordes[aid].append(r)
             melhor[nome] = (t, quando[0][:10], int(aid))
         insort(feitos[nome], t)

@@ -1824,109 +1824,115 @@ function figFinalHundred(D, op) {
   return c;
 }
 
-// ------------------------------------------------------------- recorde pessoal
-// Os recordes pessoais do treino (calculados na sincronização: cada trecho comparado com todos os
-// feitos antes, só com as corridas do site). As distâncias em milhas só para quem escolheu milhas.
-const recordesDoTreino = (D) => (D.a.recordes || []).filter((r) => getUnidade() === "mi" || !/mile/.test(r.nome));
-
-// "3 s" para menos de um minuto; "1:05" daí para cima
-const difTxt = (s) => (s < 60 ? `${num(s)} S` : relogio(s));
-const mesAno = (d) => `${MAIUSC(MESES_CURTOS[d.getMonth()])} ${d.getFullYear()}`;
-
-// A escada do recorde numa distância até este treino: cada vez que o melhor tempo caiu. Usa os trechos
-// da página Evolução e, na meia e na maratona, o tempo oficial das provas (como a tabela de recordes).
-function escadaDoRecorde(D, nome, agora) {
-  const corridas = D.atividades.filter((a) => a.grupo === "corrida");
-  const porId = new Map(corridas.map((a) => [a.id, a]));
-  const lista = esforcosEm(D.evolucao, corridas, porId, nome).filter((x) => x.id !== D.a.id && x.data <= D.data);
-  lista.push({ data: D.data, t: agora, id: D.a.id });
-  const degraus = [];
-  for (const x of lista) if (!degraus.length || x.t < degraus.at(-1).t) degraus.push(x);
-  return degraus;
-}
-
-function figRecorde(D, op) {
-  const lista = recordesDoTreino(D);
-  // o recorde principal é o da maior distância; os outros vão numa linha no pé
-  const R = lista.reduce((a, b) => (b.dist > a.dist ? b : a));
-  const outros = lista.filter((r) => r !== R);
-  const degraus = escadaDoRecorde(D, R.nome, R.t);
-  const comEscada = degraus.length >= 2;
-  const H = 820 + (comEscada ? 300 : 0) + (outros.length ? 190 : 0);
-  const c = novaTela(H);
-  const p = pincel(c, op);
-  p.grade();
-  cabecalho(p, D, 80);
-
-  // o selo, como as faixas das artes: "RECORDE PESSOAL" no fundo da cor de destaque
-  const selo = MAIUSC(t("Recorde pessoal"));
-  const wSelo = p.medir(selo, { tam: 40, peso: 700, espaco: 3 });
-  p.caixa(M - 6, 140, wSelo + 28, 58, { larg: 0, preencher: p.acento });
-  p.texto(selo, M + 8, 184, { tam: 40, peso: 700, espaco: 3, cor: "#111111" });
-  p.texto("PR", LARGURA - M, 190, { tam: 72, peso: 700, alinhar: "right", cor: p.acento, espaco: 2 });
-
-  // a distância e o tempo, grandes
-  p.texto(MAIUSC(NOMES_ESFORCO[R.nome] || R.nome), M - 4, 340, { tam: 130, peso: 700, cor: p.acento, max: LARGURA - 2 * M });
-  p.texto(relogio(R.t), M - 10, 600, { tam: 290, peso: 700, max: LARGURA - 2 * M });
-
-  // três números: o ritmo, quanto melhorou e o recorde de antes
-  const y3 = 730;
-  const ritmo = ritmoTxt(R.t / distValor(R.dist));
-  p.texto(ritmo, M, y3, { tam: 68, peso: 700, max: 320 });
-  p.texto(MAIUSC(t("Ritmo")), M, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
-  if (R.antes) {
-    const [tAntes, dAntes] = R.antes;
-    const xm = LARGURA / 2 - 40;
-    p.triangulo(xm + 14, y3 - 24, 24, "cima", "#3BD16F");
-    p.texto(`-${difTxt(tAntes - R.t)}`, xm + 38, y3, { tam: 68, peso: 700, max: 260 });
-    p.texto(MAIUSC(t("Mais rápido")), xm, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
-    p.texto(relogio(tAntes), LARGURA - M, y3, { tam: 68, peso: 700, alinhar: "right", alpha: 0.6 });
-    p.texto(`${MAIUSC(t("Antes"))} · ${dataTxt(new Date(`${dAntes}T12:00`))}`, LARGURA - M, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92, alinhar: "right", max: 400 });
-  } else {
-    p.texto(MAIUSC(t("Primeira vez")), LARGURA - M, y3, { tam: 68, peso: 700, alinhar: "right", cor: p.acento });
-    p.texto(MAIUSC(t("nesta distância")), LARGURA - M, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92, alinhar: "right" });
-  }
-
-  let y = 820;
-  // a escada: cada vez que o recorde caiu, até este treino (o mais rápido fica mais alto)
-  if (comEscada) {
-    p.linha([[M, y], [LARGURA - M, y]], { larg: 2, alpha: 0.85 });
-    p.texto(MAIUSC(t("Evolução do recorde")), M, y + 52, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
-    p.texto(MAIUSC(t("{n}º recorde nesta distância", { n: degraus.length })), LARGURA - M, y + 52, { tam: 28, peso: 600, espaco: 1.5, cor: p.acento, alinhar: "right" });
-    const cx0 = M + 10, cx1 = LARGURA - M - 30, cy0 = y + 96, cy1 = y + 232;
-    const t0 = degraus[0].data.getTime(), t1 = D.data.getTime();
-    const tMax = degraus[0].t, tMin = R.t;
-    const X = (d) => cx0 + ((d.getTime() - t0) / Math.max(1, t1 - t0)) * (cx1 - cx0);
-    const Y = (s) => cy1 - ((tMax - s) / Math.max(1, tMax - tMin)) * (cy1 - cy0);
-    const pts = [];
-    degraus.forEach((x, i) => {
-      if (i) pts.push([X(x.data), Y(degraus[i - 1].t)]);
-      pts.push([X(x.data), Y(x.t)]);
-    });
-    p.linha(pts, { larg: 4 });
-    degraus.slice(0, -1).forEach((x) => p.bola(X(x.data), Y(x.t), 7, { cor: BRANCO }));
-    p.bola(X(D.data), Y(R.t), 14);
-    p.texto(relogio(tMax), cx0, cy1 + 44, { tam: 26, peso: 600, alpha: 0.8 });
-    p.texto(mesAno(degraus[0].data), cx0 + p.medir(relogio(tMax), { tam: 26, peso: 600 }) + 16, cy1 + 44, { tam: 26, peso: 600, alpha: 0.6, espaco: 1 });
-    p.texto(mesAno(D.data), LARGURA - M, cy1 + 44, { tam: 26, peso: 600, alpha: 0.6, espaco: 1, alinhar: "right" });
-    y += 300;
-  }
-
-  // os outros recordes do mesmo treino, numa linha só
-  if (outros.length) {
-    p.linha([[M, y], [LARGURA - M, y]], { larg: 2, alpha: 0.85 });
-    p.texto(MAIUSC(t("Também neste treino")), M, y + 52, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
-    // os maiores primeiro (no máximo quatro), cada um com a distância embaixo
-    const quatro = outros.slice(-4).reverse();
-    const col = (LARGURA - 2 * M) / 4;
-    quatro.forEach((r, i) => {
-      p.texto(relogio(r.t), M + i * col, y + 118, { tam: 60, peso: 700, max: col - 24 });
-      p.texto(MAIUSC(NOMES_ESFORCO[r.nome] || r.nome), M + i * col, y + 152, { tam: 28, peso: 600, espaco: 1.5, cor: p.acento, max: col - 24 });
-    });
-  }
-  return c;
-}
-
+// ------------------------------------------------------------- recorde pessoal
+// Os recordes pessoais do treino (calculados na sincronização: cada trecho comparado com todos os
+// feitos antes, só com as corridas do site). As distâncias em milhas só para quem escolheu milhas.
+const recordesDoTreino = (D) => (D.a.recordes || []).filter((r) => getUnidade() === "mi" || !/mile/.test(r.nome));
+
+// "3 s" para menos de um minuto; "1:05" daí para cima
+const difTxt = (s) => (s < 60 ? `${num(s)} S` : relogio(s));
+const mesAno = (d) => `${MAIUSC(MESES_CURTOS[d.getMonth()])} ${d.getFullYear()}`;
+
+// A escada do recorde numa distância até este treino: cada vez que o melhor tempo caiu. Usa os trechos
+// da página Evolução e, na meia e na maratona, o tempo oficial das provas (como a tabela de recordes).
+function escadaDoRecorde(D, nome, agora) {
+  const corridas = D.atividades.filter((a) => a.grupo === "corrida");
+  const porId = new Map(corridas.map((a) => [a.id, a]));
+  const lista = esforcosEm(D.evolucao, corridas, porId, nome).filter((x) => x.id !== D.a.id && x.data <= D.data);
+  lista.push({ data: D.data, t: agora, id: D.a.id });
+  const degraus = [];
+  for (const x of lista) if (!degraus.length || x.t < degraus.at(-1).t) degraus.push(x);
+  return degraus;
+}
+
+function figRecorde(D, op) {
+  const lista = recordesDoTreino(D);
+  // o recorde principal é o da maior distância; os outros vão numa linha no pé
+  const R = lista.reduce((a, b) => (b.dist > a.dist ? b : a));
+  const outros = lista.filter((r) => r !== R);
+  const degraus = escadaDoRecorde(D, R.nome, R.t);
+  const comEscada = degraus.length >= 2;
+  const H = 820 + (comEscada ? 300 : 0) + (outros.length ? 190 : 0);
+  const c = novaTela(H);
+  const p = pincel(c, op);
+  p.grade();
+  cabecalho(p, D, 80);
+
+  // o selo, como as faixas das artes: "RECORDE PESSOAL" no fundo da cor de destaque
+  const selo = MAIUSC(t("Recorde pessoal"));
+  const wSelo = p.medir(selo, { tam: 40, peso: 700, espaco: 3 });
+  p.caixa(M - 6, 140, wSelo + 28, 58, { larg: 0, preencher: p.acento });
+  p.texto(selo, M + 8, 184, { tam: 40, peso: 700, espaco: 3, cor: "#111111" });
+  p.texto("PR", LARGURA - M, 190, { tam: 72, peso: 700, alinhar: "right", cor: p.acento, espaco: 2 });
+
+  // a distância e o tempo, grandes
+  const dist = MAIUSC(NOMES_ESFORCO[R.nome] || R.nome);
+  p.texto(dist, M - 4, 340, { tam: 130, peso: 700, cor: p.acento, max: LARGURA - 2 * M });
+  // o teste de 3 km avisado no título do treino: "3 KM TESTE"
+  if (R.teste) {
+    const x = M - 4 + p.medir(dist, { tam: 130, peso: 700 }) + 34;
+    p.texto(MAIUSC(t("Teste")), x, 340, { tam: 130, peso: 700, max: LARGURA - M - x });
+  }
+  p.texto(relogio(R.t), M - 10, 600, { tam: 290, peso: 700, max: LARGURA - 2 * M });
+
+  // três números: o ritmo, quanto melhorou e o recorde de antes
+  const y3 = 730;
+  const ritmo = ritmoTxt(R.t / distValor(R.dist));
+  p.texto(ritmo, M, y3, { tam: 68, peso: 700, max: 320 });
+  p.texto(MAIUSC(t("Ritmo")), M, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
+  if (R.antes) {
+    const [tAntes, dAntes] = R.antes;
+    const xm = LARGURA / 2 - 40;
+    p.triangulo(xm + 14, y3 - 24, 24, "cima", "#3BD16F");
+    p.texto(`-${difTxt(tAntes - R.t)}`, xm + 38, y3, { tam: 68, peso: 700, max: 260 });
+    p.texto(MAIUSC(t("Mais rápido")), xm, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
+    p.texto(relogio(tAntes), LARGURA - M, y3, { tam: 68, peso: 700, alinhar: "right", alpha: 0.6 });
+    p.texto(`${MAIUSC(t("Antes"))} · ${dataTxt(new Date(`${dAntes}T12:00`))}`, LARGURA - M, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92, alinhar: "right", max: 400 });
+  } else {
+    p.texto(MAIUSC(t("Primeira vez")), LARGURA - M, y3, { tam: 68, peso: 700, alinhar: "right", cor: p.acento });
+    p.texto(MAIUSC(t("nesta distância")), LARGURA - M, y3 + 42, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92, alinhar: "right" });
+  }
+
+  let y = 820;
+  // a escada: cada vez que o recorde caiu, até este treino (o mais rápido fica mais alto)
+  if (comEscada) {
+    p.linha([[M, y], [LARGURA - M, y]], { larg: 2, alpha: 0.85 });
+    p.texto(MAIUSC(t("Evolução do recorde")), M, y + 52, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
+    p.texto(MAIUSC(t("{n}º recorde nesta distância", { n: degraus.length })), LARGURA - M, y + 52, { tam: 28, peso: 600, espaco: 1.5, cor: p.acento, alinhar: "right" });
+    const cx0 = M + 10, cx1 = LARGURA - M - 30, cy0 = y + 96, cy1 = y + 232;
+    const t0 = degraus[0].data.getTime(), t1 = D.data.getTime();
+    const tMax = degraus[0].t, tMin = R.t;
+    const X = (d) => cx0 + ((d.getTime() - t0) / Math.max(1, t1 - t0)) * (cx1 - cx0);
+    const Y = (s) => cy1 - ((tMax - s) / Math.max(1, tMax - tMin)) * (cy1 - cy0);
+    const pts = [];
+    degraus.forEach((x, i) => {
+      if (i) pts.push([X(x.data), Y(degraus[i - 1].t)]);
+      pts.push([X(x.data), Y(x.t)]);
+    });
+    p.linha(pts, { larg: 4 });
+    degraus.slice(0, -1).forEach((x) => p.bola(X(x.data), Y(x.t), 7, { cor: BRANCO }));
+    p.bola(X(D.data), Y(R.t), 14);
+    p.texto(relogio(tMax), cx0, cy1 + 44, { tam: 26, peso: 600, alpha: 0.8 });
+    p.texto(mesAno(degraus[0].data), cx0 + p.medir(relogio(tMax), { tam: 26, peso: 600 }) + 16, cy1 + 44, { tam: 26, peso: 600, alpha: 0.6, espaco: 1 });
+    p.texto(mesAno(D.data), LARGURA - M, cy1 + 44, { tam: 26, peso: 600, alpha: 0.6, espaco: 1, alinhar: "right" });
+    y += 300;
+  }
+
+  // os outros recordes do mesmo treino, numa linha só
+  if (outros.length) {
+    p.linha([[M, y], [LARGURA - M, y]], { larg: 2, alpha: 0.85 });
+    p.texto(MAIUSC(t("Também neste treino")), M, y + 52, { tam: 28, peso: 600, espaco: 1.5, alpha: 0.92 });
+    // os maiores primeiro (no máximo quatro), cada um com a distância embaixo
+    const quatro = outros.slice(-4).reverse();
+    const col = (LARGURA - 2 * M) / 4;
+    quatro.forEach((r, i) => {
+      p.texto(relogio(r.t), M + i * col, y + 118, { tam: 60, peso: 700, max: col - 24 });
+      p.texto(MAIUSC(NOMES_ESFORCO[r.nome] || r.nome), M + i * col, y + 152, { tam: 28, peso: 600, espaco: 1.5, cor: p.acento, max: col - 24 });
+    });
+  }
+  return c;
+}
+
 // --------------------------------------------------------------- catálogo
 // `pronta(D)`: se o treino tem o que a figura precisa. Uma figura nova pode entrar com `nova: true`:
 // fica escondida no site e só aparece com ?figuras=novas no endereço do treino, até ser aprovada.
