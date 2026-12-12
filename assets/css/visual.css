@@ -4568,3 +4568,33 @@ a.mais {
     grid-column: 1 / -1;
   }
 }
+
+/* o grito de guerra das contagens do Final Hundred */
+.fh-grito {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.7rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--destaque-tx);
+}
+
+.fh-grito::before {
+  content: "";
+  width: 1.75rem;
+  height: 2px;
+  background: currentColor;
+}
+
+.abertura .painel-foto .contagem .fh-grito {
+  margin: 0.55rem 0 0;
+  font-size: 0.74rem;
+  color: var(--creme-foto);
+}
+
+.abertura .painel-foto .contagem .fh-grito::before {
+  background: #f2b08a;
+}

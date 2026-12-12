@@ -110,6 +110,9 @@ export function estadoDesafio(cfg, atividades, agoraReal = new Date()) {
   };
 }
 
+// o grito de guerra das contagens (fica em inglês em todas as línguas, como o "Earned. Never given.")
+const GRITO = `<p class="fh-grito" lang="en">Good Luck Fucker</p>`;
+
 // ----------------------------------------------------------- cartão da abertura (página principal)
 // Do momento da inscrição até 3 dias depois do fim, o desafio toma o lugar da "Próxima prova".
 export function cartaoCapa(cfg, atividades) {
@@ -121,10 +124,12 @@ export function cartaoCapa(cfg, atividades) {
   if (E.fase === "antes") meio = `<div class="relogio" id="relogio-fh"></div>`;
   else if (E.concluido) meio = `<p class="fh-capa-valor">Earned.<small>${esc(kmTexto(E.total))}</small></p>${barra}`;
   else meio = `<p class="fh-capa-valor">${esc(km(E.total))}<small>${esc(t("de {n} km", { n: num(E.meta / 1000) }))}</small></p>${barra}`;
+  // o grito de guerra, enquanto o desafio está pela frente
+  const grito = E.fase === "antes" || (E.fase === "durante" && !E.concluido) ? GRITO : "";
   const rotulo =
     E.fase === "antes" ? t("Largada em") : E.fase === "durante" ? t("Dia {n} de 7", { n: E.hojeIdx + 1 }) : E.concluido ? t("Desafio cumprido") : t("Desafio encerrado");
   return {
-    html: `<a class="contagem fh-contagem" href="final-hundred.html"><p>The Final Hundred · #${esc(cfg.numero || "")} · ${esc(rotulo)}</p><strong>${esc(t("100 km em 7 dias"))}</strong>${meio}<span class="ver">${t("Acompanhar o desafio")}</span></a>`,
+    html: `<a class="contagem fh-contagem" href="final-hundred.html"><p>The Final Hundred · #${esc(cfg.numero || "")} · ${esc(rotulo)}</p><strong>${esc(t("100 km em 7 dias"))}</strong>${meio}${grito}<span class="ver">${t("Acompanhar o desafio")}</span></a>`,
     iniciar: () => E.fase === "antes" && contagemRegressiva($("#relogio-fh"), E.inicio),
   };
 }
@@ -221,6 +226,7 @@ function painel() {
           <div>
             <p class="fh-rotulo" id="fh-painel-titulo">${t("Largada em")}</p>
             <div class="relogio fh-relogio" id="fh-relogio"></div>
+            ${GRITO}
             <p class="fh-sub">${esc(t("Segunda-feira, {data}, à meia-noite. Termina no domingo, {fim}, às 23h59.", { data: dataCurta(E.inicio), fim: dataCurta(E.fim) }))}</p>
           </div>
         </div>
@@ -246,6 +252,7 @@ function painel() {
           <div class="fh-termina"${E.teste ? " hidden" : ""}>
             <p class="fh-rotulo">${t("Termina em")}</p>
             <div class="relogio" id="fh-relogio"></div>
+            ${E.concluido ? "" : GRITO}
           </div>
         </div>
         ${estrada()}
