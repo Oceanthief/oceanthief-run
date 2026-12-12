@@ -1334,6 +1334,23 @@ const FRASES = {
   "do tempo de qualidade do treino-chave com voltas do relógio": ["of the quality time in the key workout with watch laps", "del tiempo de calidad del entrenamiento clave con vueltas del reloj"],
   "do tempo de qualidade dos {n} treinos-chave com voltas do relógio": ["of the quality time in the {n} key workouts with watch laps", "del tiempo de calidad de los {n} entrenamientos clave con vueltas del reloj"],
   "situação|Parcial": ["Partial", "Parcial"],
+  "Comece aqui": ["Start here", "Empieza aquí"],
+  "As corridas públicas no Strava desde {data}. Os quilômetros, as horas e a subida também são só de corrida.": ["Public runs on Strava since {data}. The distance, hours and climbing count runs only.", "Las carreras públicas en Strava desde {data}. Los kilómetros, las horas y el desnivel también son solo de carrera."],
+  "Somando caminhadas e os outros esportes: {n} atividades e {d}.": ["With walks and the other sports: {n} activities and {d}.", "Sumando caminatas y los otros deportes: {n} actividades y {d}."],
+  "Último treino": ["Latest workout", "Último entrenamiento"],
+  "Ver todos os recordes": ["See all records", "Ver todos los récords"],
+  "Feito hoje": ["Done today", "Hecho hoy"],
+  "Hoje no plano": ["Today in the plan", "Hoy en el plan"],
+  "Ritmo alvo: {r}": ["Target pace: {r}", "Ritmo objetivo: {r}"],
+  "Ler mais": ["Read more", "Leer más"],
+  "Ler menos": ["Read less", "Leer menos"],
+  "Tempo por tipo de treino": ["Time by workout type", "Tiempo por tipo de entrenamiento"],
+  "Tempo por tipo de treino no período": ["Time by workout type in this period", "Tiempo por tipo de entrenamiento en el período"],
+  "Volume por ano, horários, dias da semana, zonas de FC e ritmos.": ["Volume by year, start times, weekdays, heart rate zones and paces.", "Volumen por año, horarios, días de la semana, zonas de FC y ritmos."],
+  "O clima de {n} treinos: a chuva, o dia mais quente e o mais frio.": ["The weather of {n} workouts: rain, the hottest day and the coldest.", "El clima de {n} entrenamientos: la lluvia, el día más caluroso y el más frío."],
+  "{cidades} e {paises}, com as rotas no mapa.": ["{cidades} and {paises}, with the routes on the map.", "{cidades} y {paises}, con las rutas en el mapa."],
+  "{n} equipamento, com os quilômetros dele.": ["{n} piece of gear, with its distance.", "{n} equipo, con sus kilómetros."],
+  "{n} tênis e equipamentos, com os quilômetros de cada um.": ["{n} shoes and gear, with the distance on each.", "{n} zapatillas y equipos, con los kilómetros de cada uno."],
 };
 
 const separar = (i) => Object.fromEntries(Object.entries(FRASES).map(([pt, versoes]) => [pt, versoes[i]]));

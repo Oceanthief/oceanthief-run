@@ -9,13 +9,16 @@ import {
 import { cartaoCapa } from "./final.js";
 import { barras, barrasH, calendario, dispersao, miniLinha, rosca } from "./graficos.js";
 import { globoOrbita, globoVoltas, montanha, muro } from "./capa.js";
+import { NOMES_TIPO_TREINO } from "./leitura.js";
+import { ritmosDoPlano, treinoDeHoje } from "./treinos-plano.js";
 
 let S, P, PLANO, A, PRINCIPAL;
 let ROTAS = new Map();
 const nTreinos = (n) => plural(n, "{n} treino", "{n} treinos");
-const estado = { periodo: "semana", recentesMostrar: 8, destaque: "longos", grupoNumeros: null, ano: "12m", regiao: "todos", viagensTodas: false };
+const estado = { periodo: "semana", recentesMostrar: 8, grupoRecentes: null, destaque: "longos", grupoNumeros: null, ano: "12m", regiao: "todos", viagensTodas: false };
 
 const TITULOS = {
+  comece: t("Comece aqui"),
   sobre: t("Sobre"),
   alvos: t("Provas alvo"),
   recordes: t("Recordes"),
@@ -45,6 +48,7 @@ async function iniciar() {
   A = S.atividades;
   PRINCIPAL = grupoPrincipal();
   estado.grupoNumeros = PRINCIPAL;
+  estado.grupoRecentes = PRINCIPAL;
   const nome = nomeSite(S, P);
   document.title = P.titulo_aba || nome;
 
@@ -72,12 +76,15 @@ async function iniciar() {
   const principal = grupoPrincipal();
   if (!A.some((a) => a.data >= inicioSemana(new Date()) && a.grupo === principal)) estado.periodo = "passada";
   abertura();
+  comeceAqui();
   sobre();
   alvos();
   desenharSecoes();
   lugares();
+  recolherSecoes();
   aoMudarUnidade(() => {
     atualizarCapa();
+    comeceAqui();
     alvos();
     desenharSecoes();
     painelLugares();
@@ -192,6 +199,7 @@ function abertura() {
       ${fotos[1] ? `<div class="painel-foto lateral">${imagem(fotos[1], "(min-width: 900px) 40vw, 100vw")}${contagem}</div>` : contagem}
     </div>
     <dl class="faixa-numeros" id="numeros-capa">${IDS_CAPA.map((id) => `<div class="num-capa" id="capa-${id}"><dt class="rotulo"></dt><dd class="valor"></dd></div>`).join("")}</dl>
+    <p class="capa-tudo" id="capa-tudo"></p>
     <div class="perspectiva">${IDS_CAPA.map((id) => `<article class="cartao-perspectiva" id="persp-${id}"><p class="comparacao"></p><div class="viz" id="viz-${id}"></div></article>`).join("")}</div>`;
 
   atualizarCapa();
@@ -229,8 +237,11 @@ function quandoVisivel(el, fazer) {
   obs.observe(el);
 }
 
-function totais() {
-  return { metros: soma(A, (a) => a.m), horas: soma(A, (a) => a.s) / 3600, subida: soma(A, (a) => a.el) };
+// Os números da capa são de corrida quando ela é o esporte principal (num site de corrida, a corrida vem
+// antes); a soma de todos os esportes fica numa linha embaixo.
+const grupoCapa = () => (PRINCIPAL === "corrida" ? "corrida" : "tudo");
+function totais(lista = doGrupo(grupoCapa())) {
+  return { n: lista.length, metros: soma(lista, (a) => a.m), horas: soma(lista, (a) => a.s) / 3600, subida: soma(lista, (a) => a.el) };
 }
 
 // dias sem nenhuma atividade desde 1º de janeiro; hoje só conta se já tiver treino
@@ -246,8 +257,9 @@ function diasDeDescanso() {
 
 // números e comparações (refeitos quando muda km/mi)
 function atualizarCapa() {
-  const { metros, horas, subida } = totais();
+  const { n, metros, horas, subida } = totais();
   const { descanso, ano } = diasDeDescanso();
+  const soCorrida = grupoCapa() === "corrida";
   const voltas = metros / 1000 / VOLTA_TERRA_KM;
   const orbitas = (horas * 60) / MINUTOS_ORBITA_ISS;
   const ref = montanhaRef();
@@ -265,11 +277,15 @@ function atualizarCapa() {
       c.tabIndex = 0;
     }
   };
-  const info = t("Todas as atividades públicas no Strava desde {data}, de todos os esportes. Os quilômetros, as horas e a subida também somam tudo.", { data: dataLonga(A[0].data) });
+  const info = soCorrida
+    ? t("As corridas públicas no Strava desde {data}. Os quilômetros, as horas e a subida também são só de corrida.", { data: dataLonga(doGrupo("corrida")[0]?.data || A[0].data) })
+    : t("Todas as atividades públicas no Strava desde {data}, de todos os esportes. Os quilômetros, as horas e a subida também somam tudo.", { data: dataLonga(A[0].data) });
+  const tudo = totais(A);
+  $("#capa-tudo").textContent = soCorrida && tudo.n > n ? t("Somando caminhadas e os outros esportes: {n} atividades e {d}.", { n: num(tudo.n), d: dist(tudo.metros, 0) }) : "";
   preencher(
     "atividades",
-    num(A.length),
-    `${t("Atividades")} <button type="button" class="info" data-dica="${esc(info)}" aria-label="${esc(info)}">i</button>`,
+    num(n),
+    `${soCorrida ? t("Corridas") : t("Atividades")} <button type="button" class="info" data-dica="${esc(info)}" aria-label="${esc(info)}">i</button>`,
     descanso === 1
       ? t("{b} dia de descanso em {ano}", { b: `<b>${num(descanso)}</b>`, ano })
       : t("{b} dias de descanso em {ano}", { b: `<b>${num(descanso)}</b>`, ano }),
@@ -299,6 +315,84 @@ function atualizarCapa() {
   );
 }
 
+// ------------------------------------------------------------- comece aqui
+// Para quem chega: o último treino, a próxima prova (ou o treino de hoje, com o plano publicado) e os
+// recordes, logo depois da capa. O resto da página continua igual, mais abaixo.
+async function comeceAqui() {
+  const grade = $("#comece-grade");
+  if (!grade) return;
+  const cartoes = [];
+  const ultimo = [...A].reverse().find((a) => a.grupo === PRINCIPAL);
+  if (ultimo) {
+    const rota = ROTAS.get(ultimo.id);
+    cartoes.push(`<a class="comece-cartao" href="${linkTreino(ultimo.id)}">
+      <p class="comece-rotulo">${t("Último treino")} <span>${esc(quandoRelativo(ultimo.data))}</span></p>
+      <div class="comece-meio">
+        <div><strong class="comece-nome">${esc(ultimo.n)}</strong>
+        <p class="comece-num">${unidadesMenores(ultimo.m ? distTreino(ultimo.m) : duracao(ultimo.s))}</p>
+        <p class="comece-sub">${esc(ultimo.m ? `${duracao(ultimo.s)} · ${ritmo(ultimo)}` : nomeTipo(ultimo.t))}${ultimo.tp ? ` · ${esc(NOMES_TIPO_TREINO()[ultimo.tp] || "")}` : ""}</p></div>
+        ${rota ? `<div class="comece-rota">${miniRota(rota)}</div>` : ""}
+      </div>
+      <span class="ver">${t("Ver o treino")}</span></a>`);
+  }
+  cartoes.push((await hojeNoPlano()) || proximaProva());
+  const recs = recordesComProvas();
+  const linhas = ["5K", "10K", "Half-Marathon", "Marathon"].map((nome) => [nome, recs.find((r) => r.nome === nome && r.top?.length)?.top[0]]).filter(([, x]) => x);
+  if (linhas.length) {
+    cartoes.push(`<a class="comece-cartao" href="#recordes">
+      <p class="comece-rotulo">${t("Recordes")}</p>
+      <dl class="comece-recordes">${linhas.map(([nome, x]) => `<div><dt>${esc(NOMES_ESFORCO[nome] || nome)}</dt><dd>${relogio(x.t)}</dd></div>`).join("")}</dl>
+      <span class="ver">${t("Ver todos os recordes")}</span></a>`);
+  }
+  const html = cartoes.filter(Boolean).join("");
+  if (!html) return $("#comece")?.remove();
+  grade.innerHTML = html;
+}
+
+// a próxima prova com data marcada (de perfil.json, provas_alvo)
+function proximaProva() {
+  const agora = new Date();
+  const hoje0 = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  const p = (P.provas_alvo || [])
+    .filter((x) => x?.nome && x.data)
+    .map((x) => ({ ...x, quando: new Date(x.data.length <= 10 ? `${x.data}T12:00` : x.data) }))
+    .filter((x) => x.quando >= hoje0)
+    .sort((x, y) => x.quando - y.quando)[0];
+  if (!p) return "";
+  const dias = Math.round((new Date(p.quando.getFullYear(), p.quando.getMonth(), p.quando.getDate()) - hoje0) / 864e5);
+  const distancia = p.distancia_km ? dist(p.distancia_km * 1000, p.distancia_km % 1 ? 1 : 0) : tr(p.distancia) || "";
+  return `<a class="comece-cartao destaque" href="#alvos">
+    <p class="comece-rotulo">${t("Próxima prova")}</p>
+    <strong class="comece-nome">${esc(p.nome)}</strong>
+    <p class="comece-num">${dias === 0 ? esc(t("Hoje")) : unidadesMenores(plural(dias, "{n} dia", "{n} dias"))}</p>
+    <p class="comece-sub">${esc([dataLonga(p.quando), distancia].filter(Boolean).join(" · "))}</p>
+    <span class="ver">${t("Ver as provas da temporada")}</span></a>`;
+}
+
+// o treino de hoje, quando o plano está publicado (em rascunho, carregarTudo esvazia as semanas)
+async function hojeNoPlano() {
+  if (!PLANO?.semanas?.length) return "";
+  try {
+    const E = await buscarJSON("data/evolucao.json", true);
+    const corridas = A.filter((a) => a.grupo === "corrida");
+    const porId = new Map(A.map((a) => [a.id, a]));
+    const h = treinoDeHoje(PLANO, corridas, new Date(), { ritmos: E ? ritmosDoPlano(E, corridas, porId, PLANO) : null, zonas: S.zonas_fc });
+    if (!h?.treino) return "";
+    const w = h.treino;
+    const f = h.alvo?.faixa;
+    const alvo = f ? (f[0] === f[1] ? pace(1000, f[0]) : `${relogio(paceSeg(1000, f[0]))}–${pace(1000, f[1])}`) : "";
+    const feito = h.status === "feito";
+    return `<a class="comece-cartao destaque" href="plano.html">
+      <p class="comece-rotulo">${feito ? t("Feito hoje") : t("Hoje no plano")}</p>
+      <strong class="comece-nome">${esc(tr(w.titulo) || "")}</strong>
+      ${w.km ? `<p class="comece-num">${unidadesMenores(dist(w.km * 1000, w.km % 1 ? 1 : 0))}</p>` : ""}
+      ${alvo ? `<p class="comece-sub">${esc(t("Ritmo alvo: {r}", { r: alvo }))}</p>` : ""}
+      <span class="ver">${t("Ver o plano de treino")}</span></a>`;
+  } catch {
+    return "";
+  }
+}
+
 // ------------------------------------------------------------------ sobre
 // *texto* vira ênfase; um parágrafo inteiro entre asteriscos vira a frase de destaque
 function paragrafo(p) {
@@ -320,8 +414,20 @@ function assinatura() {
 function sobre() {
   const paragrafos = (tr(P.sobre) || []).filter(Boolean);
   if (!paragrafos.length) return $("#sobre").remove();
-  $("#texto-sobre").innerHTML = paragrafos.map(paragrafo).join("") + assinatura();
+  const texto = $("#texto-sobre");
+  texto.innerHTML = paragrafos.map(paragrafo).join("") + assinatura();
   $("#sobre .secao-cabeca")?.insertAdjacentHTML("beforeend", ficha());
+  // o texto começa curto (umas três linhas), com "Ler mais" para abrir
+  if (paragrafos.length > 1 || paragrafos[0].length > 220) {
+    texto.classList.add("recolhido");
+    texto.insertAdjacentHTML("afterend", `<button type="button" class="mais ler-mais" aria-expanded="false" aria-controls="texto-sobre">${t("Ler mais")}</button>`);
+    const botao = $("#sobre .ler-mais");
+    botao.onclick = () => {
+      const aberto = texto.classList.toggle("recolhido") === false;
+      botao.setAttribute("aria-expanded", String(aberto));
+      botao.textContent = aberto ? t("Ler menos") : t("Ler mais");
+    };
+  }
 }
 
 // uma ficha curta: desde quando, onde treina, os melhores tempos e as provas
@@ -593,8 +699,15 @@ function recentes() {
     { valor: "60", rotulo: t("Últimos 60 dias") }, { valor: "ano", rotulo: t("Este ano") },
   ];
   abas($("#abas-recentes"), opcoes, estado.periodo, (v) => { estado.periodo = v; estado.recentesMostrar = 8; recentes(); });
+  // abre no esporte principal (num site de corrida, as caminhadas não tomam a lista); "Tudo" mostra todos
+  const g = estado.grupoRecentes;
+  abas($("#grupo-recentes"), [{ valor: PRINCIPAL, rotulo: GRUPOS[PRINCIPAL]?.nome || PRINCIPAL, cor: corGrupo(PRINCIPAL) }, { valor: "tudo", rotulo: t("Tudo") }], g, (v) => {
+    estado.grupoRecentes = v;
+    estado.recentesMostrar = 8;
+    recentes();
+  });
   const [ini, fim] = periodo(estado.periodo);
-  const lista = A.filter((a) => a.data >= ini && (!fim || a.data < fim)).reverse();
+  const lista = doGrupo(g).filter((a) => a.data >= ini && (!fim || a.data < fim)).reverse();
 
   const visiveis = lista.slice(0, estado.recentesMostrar);
   $("#lista-recentes").innerHTML = lista.length
@@ -603,21 +716,31 @@ function recentes() {
   const mais = $("#mais-recentes");
   if (mais) mais.onclick = () => { estado.recentesMostrar += 8; recentes(); };
 
-  const porGrupo = {};
-  for (const a of lista) porGrupo[a.grupo] = (porGrupo[a.grupo] || 0) + a.s;
+  // a rosca: o tempo por esporte em "Tudo"; só corrida, o tempo por tipo de treino
+  const porTipo = g === "corrida";
+  const porFatia = {};
+  for (const a of lista) {
+    const k = porTipo ? a.tp || "leve" : a.grupo;
+    porFatia[k] = (porFatia[k] || 0) + a.s;
+  }
   const tempo = soma(lista, (a) => a.s);
-  const fatias = Object.entries(porGrupo).sort((x, y) => y[1] - x[1]).map(([g, s]) => ({
-    rotulo: GRUPOS[g].nome, valor: s, cor: corGrupo(g), dica: `${GRUPOS[g].nome}\n${duracao(s)}`,
+  const nomes = NOMES_TIPO_TREINO();
+  const nomeFatia = (k) => (porTipo ? nomes[k] || k : GRUPOS[k].nome);
+  const fatias = Object.entries(porFatia).sort((x, y) => y[1] - x[1]).map(([k, s]) => ({
+    rotulo: nomeFatia(k), valor: s, cor: porTipo ? COR_TIPO[k] || "var(--texto-3)" : corGrupo(k), dica: `${nomeFatia(k)}\n${duracao(s)}`,
   }));
   $("#resumo-recentes").innerHTML = `
     <dl><div><dt>${t("Treinos")}</dt><dd>${num(lista.length)}</dd></div><div><dt>${t("Distância")}</dt><dd>${unidadesMenores(dist(soma(lista, (a) => a.m)))}</dd></div><div><dt>${t("Tempo")}</dt><dd>${unidadesMenores(duracao(tempo))}</dd></div></dl>
-    <h3 class="bloco-titulo" style="font-size:1rem">${t("Tempo por esporte")}</h3>
+    <h3 class="bloco-titulo" style="font-size:1rem">${porTipo ? t("Tempo por tipo de treino") : t("Tempo por esporte")}</h3>
     <div class="rosca-area"><div id="rosca-recentes"></div><ul class="legenda">${fatias
       .map((f) => `<li><i style="background:${f.cor}"></i><span>${esc(f.rotulo)}</span><span>${duracao(f.valor)}, ${num((f.valor / tempo) * 100)}%</span></li>`)
       .join("") || `<li style="grid-template-columns:1fr;color:var(--texto-3)">${t("Sem treinos no período.")}</li>`}</ul></div>`;
-  rosca($("#rosca-recentes"), { fatias, centro: [duracao(tempo), t("no total")], rotulo: t("Tempo por esporte no período") });
+  rosca($("#rosca-recentes"), { fatias, centro: [duracao(tempo), t("no total")], rotulo: porTipo ? t("Tempo por tipo de treino no período") : t("Tempo por esporte no período") });
   caberNumeros($$("#resumo-recentes dd"));
 }
+
+// as cores dos tipos de treino na rosca dos recentes (a mesma ordem de intensidade das zonas)
+const COR_TIPO = { leve: "var(--destaque)", longao: "#d98a2b", limiar: "var(--texto-3)", intervalado: "var(--vermelho)", prova: "var(--texto)" };
 
 // "48,7 km" vira 48,7 grande e km pequeno; "19 h 38", 19 e 38 grandes, h pequeno
 function unidadesMenores(texto) {
@@ -1062,6 +1185,60 @@ function clima() {
 }
 
 // ------------------------------------------------------------ equipamento
+// ------------------------------------------------- blocos recolhidos no celular
+// No celular, as seções longas começam fechadas, com um resumo de uma linha: quem chega vê a página
+// inteira em poucas rolagens. Um toque abre (e desenha os gráficos, que precisam da largura da tela).
+const RECOLHIVEIS = {
+  numeros: { resumo: () => t("Volume por ano, horários, dias da semana, zonas de FC e ritmos."), abrir: () => numeros() },
+  clima: {
+    resumo: () => {
+      const n = A.filter((a) => a.cl).length;
+      return n ? t("O clima de {n} treinos: a chuva, o dia mais quente e o mais frio.", { n: num(n) }) : "";
+    },
+    abrir: () => clima(),
+  },
+  lugares: {
+    resumo: () => {
+      const cidades = new Set(A.filter((a) => a.l != null).map((a) => a.l));
+      const paises = new Set([...cidades].map((i) => S.lugares?.[i]?.cc).filter(Boolean));
+      return t("{cidades} e {paises}, com as rotas no mapa.", { cidades: plural(cidades.size, "{n} cidade", "{n} cidades"), paises: plural(Math.max(1, paises.size), "{n} país", "{n} países") });
+    },
+    abrir: () => {},
+  },
+  equipamento: {
+    resumo: () => {
+      const n = (S.equipamento || []).filter((g) => g.m > 0).length;
+      return plural(n, "{n} equipamento, com os quilômetros dele.", "{n} tênis e equipamentos, com os quilômetros de cada um.");
+    },
+    abrir: () => equipamento(),
+  },
+};
+
+function recolherSecoes() {
+  if (!window.matchMedia?.("(max-width: 700px)").matches) return;
+  const alvo = location.hash.slice(1);
+  for (const [id, cfg] of Object.entries(RECOLHIVEIS)) {
+    const sec = $(`#${id}`);
+    if (!sec || id === alvo || sec.classList.contains("recolhida")) continue;
+    sec.classList.add("recolhida");
+    $(".secao-cabeca", sec)?.insertAdjacentHTML("afterend", `<button type="button" class="abrir-secao" aria-expanded="false"><span>${esc(cfg.resumo())}</span><b>${t("Abrir")}</b></button>`);
+    const botao = $(".abrir-secao", sec);
+    const abrir = () => {
+      if (!sec.classList.contains("recolhida")) return;
+      sec.classList.remove("recolhida");
+      botao.remove();
+      cfg.abrir();
+    };
+    botao.onclick = abrir;
+    sec.abrirSecao = abrir;
+  }
+  // um link do menu para uma seção fechada abre a seção
+  window.addEventListener("hashchange", () => {
+    const id = location.hash.slice(1);
+    if (id) document.getElementById(id)?.abrirSecao?.();
+  });
+}
+
 function equipamento() {
   const lista = (S.equipamento || []).filter((g) => g.m > 0).sort((x, y) => (x.aposentado - y.aposentado) || y.m - x.m);
   if (!lista.length) return $("#equipamento")?.remove();

@@ -5334,3 +5334,223 @@ a.mais {
   font-size: 0.8125rem !important;
   color: var(--texto-3) !important;
 }
+
+/* ================================================== Início: comece aqui, sobre curto, recentes e blocos
+   Três cartões logo depois da capa (comeceAqui em inicio.js); o "Sobre" abre com "Ler mais"; no celular,
+   Números, Clima, Lugares e Equipamento começam fechados com um resumo de uma linha. */
+.capa-tudo {
+  margin: -0.5rem 0 0;
+  color: var(--texto-3);
+  font-size: 0.875rem;
+}
+
+.capa-tudo:empty {
+  display: none;
+}
+
+.comece {
+  padding-top: clamp(3rem, 7vw, 5rem);
+}
+
+.comece-grade {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 820px) {
+  .comece-grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.comece-cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 1.25rem 1.35rem 1.2rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--painel);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.comece-cartao:hover {
+  border-color: var(--linha-forte);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .comece-cartao:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.comece-cartao.destaque {
+  border-color: color-mix(in srgb, var(--destaque) 55%, var(--linha));
+}
+
+.comece-rotulo {
+  margin: 0 0 0.25rem;
+  color: var(--destaque-tx);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.comece-rotulo span {
+  margin-left: 0.4rem;
+  color: var(--texto-3);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.comece-meio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+}
+
+.comece-nome {
+  display: block;
+  font-family: var(--serifa);
+  font-size: 1.45rem;
+  font-weight: 400;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.comece-num {
+  margin: 0.35rem 0 0;
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.comece-num small {
+  margin-left: 0.15em;
+  font-size: 0.55em;
+  font-weight: 600;
+  color: var(--texto-2);
+}
+
+.comece-sub {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 0.875rem;
+}
+
+.comece-rota {
+  width: 84px;
+  height: 84px;
+}
+
+.comece-rota svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.comece-rota path {
+  fill: none;
+  stroke: var(--destaque-tx);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.comece-recordes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1rem;
+  margin: 0.2rem 0 0;
+}
+
+.comece-recordes dt {
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+}
+
+.comece-recordes dd {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.comece-cartao .ver {
+  margin-top: auto;
+  padding-top: 0.8rem;
+  color: var(--destaque-tx);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+/* o "Sobre" curto: umas três linhas, desbotando no fim */
+.texto-sobre.recolhido {
+  max-height: 9.5rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+
+.texto-sobre.recolhido .assinatura {
+  display: none;
+}
+
+.sobre .ler-mais {
+  justify-self: start;
+  margin-top: 0.25rem;
+}
+
+/* recentes: o esporte e o período, em duas fileiras de abas */
+.acoes-recentes {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: end;
+}
+
+@media (max-width: 700px) {
+  .acoes-recentes {
+    justify-items: start;
+  }
+}
+
+/* blocos fechados no celular */
+.secao.recolhida > :not(.secao-cabeca):not(.abrir-secao),
+.secao.recolhida .secao-cabeca .abas {
+  display: none;
+}
+
+.secao.recolhida .secao-cabeca {
+  margin-bottom: 0.9rem;
+}
+
+.abrir-secao {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1.1rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--painel);
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.abrir-secao b {
+  flex: none;
+  color: var(--destaque-tx);
+  font-weight: 700;
+}
