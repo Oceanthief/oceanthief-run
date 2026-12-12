@@ -14,6 +14,7 @@ import { $, $$, buscarJSON, contarEvento, esc, GRUPOS, t } from "./comum.js";
 import { carregarFonte, CORES, dadosDoTreino, edicaoAnterior, FIGURAS, jpgDe, LARGURA, limparNome, MAIUSC, NOMES_CORES, nivelDaSombra, pincel, pngDe } from "./figuras.js";
 import { dadosDoPeriodo, MODELOS, periodosDisponiveis, pintarFundoCafe } from "./resumos.js";
 import { mesmaRota } from "./analise.js";
+import { capaDaRotaAnimada, DURACAO, gravarRotaAnimada, tipoDeVideo } from "./rota-animada.js";
 
 // os níveis de sombra; "auto" escolhe pela foto (a mais clara pede mais)
 const NIVEIS = ["nenhuma", "suave", "contorno", "faixa", "auto"];
@@ -486,10 +487,15 @@ async function desenhar() {
     galeria.innerHTML = `<p class="vazio">${esc(t("Nenhum treino deste esporte no período."))}</p>`;
     return;
   }
+  // o vídeo da rota (rota-animada.js): só no treino com rota, onde o navegador grava vídeo
+  if (modo === "treino" && D.a.rota && D.a.m >= 1000 && tipoDeVideo()) {
+    const i = lista.findIndex((f) => f.id === "rotaplacar");
+    lista.splice(i < 0 ? lista.length : i + 1, 0, VIDEO);
+  }
   // com a foto de fundo na imagem, a prévia é a própria imagem; sem ela, a foto fica atrás, como prévia
   const fotoAtras = fotoUrl && modo === "treino" && !(fotoImg && op.fotoFundo);
   galeria.innerHTML = lista
-    .map((f) => `<article class="fig-cartao" data-fig="${f.id}">
+    .map((f) => f === VIDEO ? cartaoDoVideo() : `<article class="fig-cartao" data-fig="${f.id}">
       <div class="fig-previa"${fotoAtras ? ` style="background-image:url(${fotoUrl})"` : ""}><span class="fig-carregando">${esc(t("Desenhando..."))}</span></div>
       <div class="fig-rodape"><h3>${esc(f.nome())}<span class="fig-nivel" hidden></span></h3><div class="fig-acoes">
         <button type="button" data-acao="baixar" disabled>${esc(t("Baixar"))}</button>
@@ -502,6 +508,10 @@ async function desenhar() {
     await new Promise((r) => setTimeout(r, 0));
     if (minha !== rodada) return;
     const cartao = $(`[data-fig="${f.id}"]`, galeria);
+    if (f === VIDEO) {
+      await capaDoVideo(cartao, minha);
+      continue;
+    }
     try {
       const { blob, nivel, tipo } = await montar(f, dados);
       if (minha !== rodada) return;
@@ -526,9 +536,10 @@ async function desenhar() {
 
 async function agir(ev) {
   const b = ev.target.closest("[data-acao]");
+  if (b?.dataset.acao === "gravar") return gravarVideo(b.closest(".fig-cartao"), b);
   if (!b?.closest(".fig-cartao")?.blob) return;
   const cartao = b.closest(".fig-cartao");
-  const ext = cartao.tipo === "jpg" ? "jpg" : "png";
+  const ext = cartao.tipo || "png";
   const formato = op.formato === "original" ? "" : `-${op.formato}`;
   const nomeArq = modo === "treino" ? `oceanthief-${D.a.id}-${cartao.dataset.fig}${formato}.${ext}` : `oceanthief-${R.chave}-${R.esporte}-${cartao.dataset.fig}${formato}.${ext}`;
   contarEvento(`figura-${b.dataset.acao}`, `${modo === "treino" ? "treino" : "resumo"}/${cartao.dataset.fig}`);
@@ -552,10 +563,81 @@ async function agir(ev) {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": cartao.tipo === "jpg" ? comoPng(cartao.blob) : cartao.blob })]);
       avisar(t("Copiado"));
     } else {
-      await navigator.share({ files: [new File([cartao.blob], nomeArq, { type: cartao.tipo === "jpg" ? "image/jpeg" : "image/png" })] });
+      await navigator.share({ files: [new File([cartao.blob], nomeArq, { type: TIPOS_ARQUIVO[ext] || "image/png" })] });
     }
   } catch (erro) {
     if (erro?.name !== "AbortError") avisar(t("Não dá neste navegador"));
+  }
+}
+
+const TIPOS_ARQUIVO = { jpg: "image/jpeg", png: "image/png", mp4: "video/mp4", webm: "video/webm" };
+
+// ------------------------------------------------------------------ o vídeo da rota
+// Um cartão a mais na galeria do treino: mostra o último quadro e só grava quando a pessoa pede (a
+// gravação leva o tempo do vídeo). Depois, o vídeo toca no cartão e pode ser baixado ou compartilhado.
+const VIDEO = { id: "rotaanimada", nome: () => t("Rota animada"), video: true };
+
+function cartaoDoVideo() {
+  return `<article class="fig-cartao fig-video" data-fig="${VIDEO.id}">
+      <div class="fig-previa com-foto"><span class="fig-carregando">${esc(t("Desenhando..."))}</span></div>
+      <div class="fig-rodape"><h3>${esc(VIDEO.nome())}<span class="fig-nivel">${esc(t("vídeo de {n} s", { n: DURACAO }))}</span></h3><div class="fig-acoes">
+        <button type="button" data-acao="gravar" disabled title="${esc(t("A gravação leva {n} segundos. Deixe esta aba aberta até terminar.", { n: DURACAO }))}">${esc(t("Gravar o vídeo"))}</button>
+        <button type="button" data-acao="baixar" hidden>${esc(t("Baixar"))}</button>
+        ${podeCompartilhar ? `<button type="button" data-acao="compartilhar" hidden>${esc(t("Compartilhar"))}</button>` : ""}
+      </div></div>
+    </article>`;
+}
+
+// no formato escolhido (o "Original" vira story), com a foto de fundo se ela estiver valendo
+function opcoesDoVideo() {
+  return {
+    forma: FORMATOS[op.formato] || FORMATOS.story,
+    foto: fotoImg && op.fotoFundo ? fotoImg : null,
+    garmin: relogioGarmin(),
+    site: op.assinatura ? enderecoDoSite() : "",
+  };
+}
+
+async function capaDoVideo(cartao, minha) {
+  try {
+    const blob = await capaDaRotaAnimada(D, op, opcoesDoVideo());
+    if (minha !== rodada) return;
+    const url = URL.createObjectURL(blob);
+    urls.push(url);
+    $(".fig-previa", cartao).innerHTML = `<img src="${url}" alt="${esc(t("Último quadro do vídeo da rota de {treino}", { treino: limparNome(D.a.n) }))}">`;
+    $('[data-acao="gravar"]', cartao).disabled = false;
+  } catch (erro) {
+    $(".fig-previa", cartao).innerHTML = `<p class="vazio">${esc(t("Não deu certo"))}</p>`;
+    console.error(VIDEO.id, erro);
+  }
+}
+
+async function gravarVideo(cartao, b) {
+  if (!cartao || b.disabled) return;
+  const minha = rodada;
+  const rotulo = b.textContent;
+  b.disabled = true;
+  contarEvento("figura-gravar", `treino/${VIDEO.id}`);
+  try {
+    const { blob, tipo } = await gravarRotaAnimada(D, op, {
+      ...opcoesDoVideo(),
+      aoAndar: (u) => (b.textContent = t("Gravando... {p}%", { p: Math.round(u * 100) })),
+    });
+    if (minha !== rodada) return; // as opções mudaram no meio: o cartão já é outro
+    const url = URL.createObjectURL(blob);
+    urls.push(url);
+    cartao.blob = blob;
+    cartao.tipo = tipo;
+    $(".fig-previa", cartao).innerHTML = `<video src="${url}" autoplay muted loop playsinline aria-label="${esc(t("Vídeo da rota de {treino}", { treino: limparNome(D.a.n) }))}"></video>`;
+    b.hidden = true;
+    $$('[data-acao="baixar"], [data-acao="compartilhar"]', cartao).forEach((x) => (x.hidden = false));
+  } catch (erro) {
+    console.error(VIDEO.id, erro);
+    b.textContent = t("Não deu certo");
+    setTimeout(() => {
+      b.textContent = rotulo;
+      b.disabled = false;
+    }, 2200);
   }
 }
 

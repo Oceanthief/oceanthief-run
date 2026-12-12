@@ -2795,7 +2795,8 @@ a.mais {
   background-position: center;
 }
 
-.fig-previa img {
+.fig-previa img,
+.fig-previa video {
   display: block;
   width: 100%;
   height: auto;

@@ -1351,6 +1351,13 @@ const FRASES = {
   "{cidades} e {paises}, com as rotas no mapa.": ["{cidades} and {paises}, with the routes on the map.", "{cidades} y {paises}, con las rutas en el mapa."],
   "{n} equipamento, com os quilômetros dele.": ["{n} piece of gear, with its distance.", "{n} equipo, con sus kilómetros."],
   "{n} tênis e equipamentos, com os quilômetros de cada um.": ["{n} shoes and gear, with the distance on each.", "{n} zapatillas y equipos, con los kilómetros de cada uno."],
+  "Rota animada": ["Animated route", "Ruta animada"],
+  "vídeo de {n} s": ["{n}-second video", "video de {n} s"],
+  "A gravação leva {n} segundos. Deixe esta aba aberta até terminar.": ["Recording takes {n} seconds. Keep this tab open until it finishes.", "La grabación tarda {n} segundos. Deja esta pestaña abierta hasta que termine."],
+  "Gravar o vídeo": ["Record the video", "Grabar el video"],
+  "Último quadro do vídeo da rota de {treino}": ["Last frame of the route video for {treino}", "Último fotograma del video de la ruta de {treino}"],
+  "Gravando... {p}%": ["Recording... {p}%", "Grabando... {p}%"],
+  "Vídeo da rota de {treino}": ["Route video for {treino}", "Video de la ruta de {treino}"],
 };
 
 const separar = (i) => Object.fromEntries(Object.entries(FRASES).map(([pt, versoes]) => [pt, versoes[i]]));
