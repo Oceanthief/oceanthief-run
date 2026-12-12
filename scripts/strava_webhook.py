@@ -17,9 +17,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from strava_api import bases_da_api
 from strava_auth import RAIZ, ler_env, salvar_env
 
-API = "https://www.strava.com/api/v3/push_subscriptions"
+# o endereço da API muda em 04/01/2027 (strava_api.py); STRAVA_API no .env força um
+API = f"{bases_da_api(ler_env())[0]}/push_subscriptions"
 
 
 def pedir(metodo: str, url: str, dados: dict | None = None):

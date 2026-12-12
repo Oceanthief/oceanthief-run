@@ -32,13 +32,14 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from strava_api import bases_da_api
+
 RAIZ = Path(__file__).resolve().parent.parent
 CACHE = RAIZ / "data" / "cache"        # vai para o git
 LOCAL = RAIZ / "data" / "local"        # fica só no seu PC
 SERIES = CACHE / "series"               # altimetria, ritmo e FC de cada treino (vai para o git)
 SAIDA = RAIZ / "data"
 CONFIG = RAIZ / "config" / "perfil.json"
-API = "https://www.strava.com/api/v3"
 UA = "strava-site-pessoal/1.0"
 
 CORRIDA = {"Run", "TrailRun", "VirtualRun"}
@@ -78,7 +79,7 @@ def ler_env() -> dict:
             if linha and not linha.startswith("#") and "=" in linha:
                 chave, valor = linha.split("=", 1)
                 dados[chave.strip()] = valor.strip()
-    for chave in ("STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "STRAVA_REFRESH_TOKEN"):
+    for chave in ("STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "STRAVA_REFRESH_TOKEN", "STRAVA_API"):
         if os.environ.get(chave):
             dados[chave] = os.environ[chave]
     return dados
@@ -279,6 +280,29 @@ class Strava:
         self.chamadas = 0
         self.uso = (0, 0)
         self.limite = (100, 1000)
+        self.api = None  # o endereço da API, escolhido na primeira chamada (strava_api.py)
+
+    def _escolher_api(self) -> str:
+        """O primeiro endereço que responder como a API do Strava (uma chamada a /athlete); o último da
+        lista fica sem teste. Antes de 04/01/2027 a lista só tem o endereço antigo: nada muda."""
+        candidatas = bases_da_api(self.env)
+        for i, base in enumerate(candidatas[:-1]):
+            proxima = candidatas[i + 1]
+            try:
+                if time.time() > self.expira - 300:
+                    self.autenticar()
+                _, cabecalhos = http_json(f"{base}/athlete", cabecalhos={"Authorization": f"Bearer {self.token}"}, timeout=30)
+                self.chamadas += 1
+                self._ler_limites(cabecalhos)
+                log(f"API do Strava: {base}")
+                return base
+            except urllib.error.HTTPError as erro:
+                if erro.code in (401, 429):
+                    return base  # respondeu como a API: o get() cuida do login e da espera
+                log(f"API do Strava: {base} respondeu {erro.code}; usando {proxima}")
+            except (urllib.error.URLError, TimeoutError, OSError) as erro:
+                log(f"API do Strava: {base} não respondeu ({erro}); usando {proxima}")
+        return candidatas[-1]
 
     def autenticar(self) -> None:
         dados, _ = http_json(
@@ -323,7 +347,9 @@ class Strava:
             raise LimiteDiario("cota diária do Strava acabou")
         if self.uso[0] >= self.limite[0] - 2:
             self._aguardar_janela()
-        url = f"{API}{caminho}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
+        if self.api is None:
+            self.api = self._escolher_api()
+        url = f"{self.api}{caminho}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
         for tentativa in range(4):
             # o token do Strava vence em 6 h: renova antes, inclusive depois de esperas longas
             if time.time() > self.expira - 300:

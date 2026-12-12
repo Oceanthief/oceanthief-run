@@ -42,6 +42,8 @@ jobs:
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
           STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
+          # vazio, a não ser que se queira forçar um endereço da API (scripts/strava_api.py)
+          STRAVA_API: ${{ secrets.STRAVA_API }}
         run: python scripts/sync_strava.py --max-detalhes 90 --max-series 90
 
       - name: Guardar os dados no repositório
