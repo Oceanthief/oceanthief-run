@@ -996,8 +996,9 @@ function autoLimites(valores) {
 }
 
 // ------------------------------------------------------------- constância
-// o ano até agora: quanto já foi, comparado com o mesmo ponto do ano passado, e a meta (ou, sem
-// meta, o total do ano passado). Sem projeção para 31 de dezembro: o Victor pediu para tirar.
+// o ano até agora: quanto já foi, comparado com o mesmo ponto do ano passado, a meta (ou, sem meta, o
+// total do ano passado) e onde o ano fecha. A projeção segue a mesma regra de "O ano em pontos"
+// (pontos.js, projecaoDoAno): o ritmo das últimas 8 semanas até 31 de dezembro.
 function anoEmCurso() {
   const el = $("#ano-curso");
   if (!el) return;
@@ -1035,6 +1036,14 @@ function anoEmCurso() {
     }
   }
   const semanasRestantes = (fimAno - hoje) / (7 * 864e5);
+  const porDia = soma(L.filter((a) => a.data > hoje - 56 * 864e5 && a.data <= hoje), (a) => a.m) / 56;
+  const projecao = porDia > 0 && fracao < 1 ? feito + porDia * ((fimAno - hoje) / 864e5) : null;
+  let chegaMeta = null;
+  if (projecao && metaKm && !batida && feito < alvo) {
+    const quando = new Date(hoje.getTime() + ((alvo - feito) / porDia) * 864e5);
+    if (quando < fimAno) chegaMeta = quando;
+  }
+  const fechaTxt = projecao ? dist(Math.round(projecao / 10000) * 10000, 0) : "";
   const esperado = alvo ? Math.min(100, fracao * 100) : null;
   const variacao = anterior ? (feito / anterior - 1) * 100 : null;
   const grupo = GRUPOS[PRINCIPAL].nome.toLowerCase();
@@ -1052,6 +1061,9 @@ function anoEmCurso() {
     <ul class="ano-fatos">
       ${batida ? `<li class="meta-batida">${esc(t("Meta batida em {data}.", { data: dataLonga(batida) }))}</li>` : ""}
       ${metaKm && !batida ? `<li>${esc(t("Faltam {v} para a meta.", { v: dist(alvo - feito) }))}${semanasRestantes >= 1 && alvo - feito > alvo * 0.05 ? ` ${esc(t("Dá {v} por semana até o fim do ano.", { v: dist((alvo - feito) / semanasRestantes, 1) }))}` : ""}</li>` : ""}
+      ${projecao ? `<li>${esc(chegaMeta
+        ? t("No ritmo das últimas 8 semanas, a meta chega em {data} e {ano} fecha perto de {v}.", { data: dataLonga(chegaMeta), ano, v: fechaTxt })
+        : t("No ritmo das últimas 8 semanas, {ano} fecha perto de {v}.", { ano, v: fechaTxt }))}</li>` : ""}
       ${variacao != null ? `<li>${esc(variacao >= 0
         ? t("{p}% a mais que no mesmo ponto de {ano} ({v}).", { p: num(Math.abs(variacao)), ano: ano - 1, v: dist(anterior) })
         : t("{p}% a menos que no mesmo ponto de {ano} ({v}).", { p: num(Math.abs(variacao)), ano: ano - 1, v: dist(anterior) }))}</li>` : ""}

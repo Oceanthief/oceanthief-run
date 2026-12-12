@@ -1358,6 +1358,18 @@ const FRASES = {
   "Último quadro do vídeo da rota de {treino}": ["Last frame of the route video for {treino}", "Último fotograma del video de la ruta de {treino}"],
   "Gravando... {p}%": ["Recording... {p}%", "Grabando... {p}%"],
   "Vídeo da rota de {treino}": ["Route video for {treino}", "Video de la ruta de {treino}"],
+  "projeção até 31 dez": ["projection to Dec 31", "proyección al 31 dic"],
+  "No ritmo das últimas 8 semanas ({s} km por semana), a meta chega em {data}, e o ano fecha perto de {km} km: são os anéis laranja.": [
+    "At the pace of the last 8 weeks ({s} km a week), the goal arrives on {data} and the year ends near {km} km: those are the orange rings.",
+    "Al ritmo de las últimas 8 semanas ({s} km por semana), el objetivo llega el {data} y el año cierra cerca de {km} km: son los anillos naranjas.",
+  ],
+  "No ritmo das últimas 8 semanas ({s} km por semana), {ano} fecha perto de {km} km: são os anéis laranja.": [
+    "At the pace of the last 8 weeks ({s} km a week), {ano} ends near {km} km: those are the orange rings.",
+    "Al ritmo de las últimas 8 semanas ({s} km por semana), {ano} cierra cerca de {km} km: son los anillos naranjas.",
+  ],
+  "No ritmo das últimas 8 semanas, o ano fecha perto de {km} km.": ["At the pace of the last 8 weeks, the year ends near {km} km.", "Al ritmo de las últimas 8 semanas, el año cierra cerca de {km} km."],
+  "No ritmo das últimas 8 semanas, {ano} fecha perto de {v}.": ["At the pace of the last 8 weeks, {ano} ends near {v}.", "Al ritmo de las últimas 8 semanas, {ano} cierra cerca de {v}."],
+  "No ritmo das últimas 8 semanas, a meta chega em {data} e {ano} fecha perto de {v}.": ["At the pace of the last 8 weeks, the goal arrives on {data} and {ano} ends near {v}.", "Al ritmo de las últimas 8 semanas, el objetivo llega el {data} y {ano} cierra cerca de {v}."],
 };
 
 const separar = (i) => Object.fromEntries(Object.entries(FRASES).map(([pt, versoes]) => [pt, versoes[i]]));

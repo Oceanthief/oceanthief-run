@@ -221,6 +221,7 @@ export function montarPontos(el, { atividades, pontos, rotas, perfil, evolucao, 
     M.semanas = resumoSemanas(S, semanasDoAno(ano - 1));
     M.horas = resumoHoras();
     M.ritmo = resumoRitmo();
+    M.projecao = M.atual ? projecaoDoAno() : null;
     M.previsao = M.atual ? montarPrevisao() : null;
     M.caps = ["rotas", "montes", "meta", "semanas", "horas", "ritmo", ...(M.previsao ? ["maratona"] : [])];
     estado.cap = Math.min(estado.cap, M.caps.length - 1);
@@ -320,6 +321,19 @@ export function montarPontos(el, { atividades, pontos, rotas, perfil, evolucao, 
       naMeta: ult && metaRitmo ? ult.lista.filter((r) => r <= metaRitmo).length / ult.n : null,
       movel,
     };
+  }
+
+  // no ano corrente: onde o ano fecha no ritmo das últimas 8 semanas
+  function projecaoDoAno() {
+    const porDia = soma(corridas.filter((a) => a.data > hoje - 56 * DIA && a.data <= hoje), (a) => a.m) / 1000 / 56;
+    const fim = new Date(M.ano, 11, 31, 23, 59);
+    const total = M.km + porDia * Math.max(0, (fim - hoje) / DIA);
+    let chegada = null;
+    if (M.meta && M.km < M.meta && porDia > 0) {
+      const quando = new Date(hoje.getTime() + ((M.meta - M.km) / porDia) * DIA);
+      if (quando <= fim) chegada = quando;
+    }
+    return { porSemana: porDia * 7, total, pontos: Math.floor(total), chegada };
   }
 
   // a corrida contra a meta: uma linha para a meta e uma para cada previsão de Riegel
@@ -447,7 +461,7 @@ export function montarPontos(el, { atividades, pontos, rotas, perfil, evolucao, 
     const colunas = colunasGrade(W);
     const margem = largo ? 44 : 36;
     const topo = 22;
-    const nGrade = Math.max(M.meta, n);
+    const nGrade = Math.max(M.meta, n, M.projecao?.pontos || 0);
     const linhas = Math.ceil(nGrade / colunas);
     const pg = Math.min(14, (W - margem - 8) / colunas, (H - topo - 16) / linhas);
     const x0 = (W - (margem + colunas * pg)) / 2 + margem;
@@ -753,12 +767,18 @@ export function montarPontos(el, { atividades, pontos, rotas, perfil, evolucao, 
   // altura da linha da meta na margem esquerda (no degrau, é a parte de baixo)
   const yMeta = () => L.grade.y0 + (Math.floor(M.meta / L.grade.colunas) + (M.meta % L.grade.colunas ? 1 : 0)) * L.grade.pg;
 
-  // capítulo 3: os círculos que faltam para a meta, a linha da meta e os meses. Sem projeção do fim do
-  // ano: o Victor pediu para tirar do início (25/11), e a regra vale para as duas páginas.
+  // capítulo 3: os círculos que faltam para a meta, a projeção do ano, a linha da meta e os meses
   function desenharGrade() {
     const { pg, colunas, x0, y0, naGrade } = L.grade;
     const n = M.pontos.length;
     for (let k = n; k < M.meta; k++) anel(...naGrade(k), L.rGrade - 0.5, cores.trilha);
+    if (M.projecao) {
+      // a projeção: anéis na cor dos pontos, mais fracos
+      const al = ctx.globalAlpha;
+      ctx.globalAlpha = al * 0.75;
+      for (let k = n; k < M.projecao.pontos; k++) anel(...naGrade(k), L.rGrade - 0.6, cores.a, 1.2);
+      ctx.globalAlpha = al;
+    }
     if (M.meta) {
       // degrau entre o último ponto da meta e o primeiro além dela
       const q = Math.floor(M.meta / colunas);
@@ -986,7 +1006,13 @@ export function montarPontos(el, { atividades, pontos, rotas, perfil, evolucao, 
       if (!M.meta) base = t("Em ordem de data, os {n} km de {ano}.", { n: num(n), ano });
       else if (M.batida) base = t("Em ordem de data, os pontos enchem a meta de {meta} km, batida em {data}. Já são {extra} km além dela.", { meta: num(M.meta), data: dataLonga(M.batida), extra: num(n - M.meta) });
       else base = t("Em ordem de data, os pontos já enchem {p}% da meta de {meta} km. Os círculos vazios são os {faltam} km que faltam.", { p: num(Math.floor((n / M.meta) * 100)), meta: num(M.meta), faltam: num(M.meta - n) });
-      return [`${base} ${linha}`];
+      const saida = [`${base} ${linha}`];
+      const P = M.projecao;
+      if (P && P.porSemana > 0) {
+        if (P.chegada) saida.push(t("No ritmo das últimas 8 semanas ({s} km por semana), a meta chega em {data}, e o ano fecha perto de {km} km: são os anéis laranja.", { s: num(P.porSemana), data: dataCurta(P.chegada), km: num(Math.round(P.total / 10) * 10) }));
+        else saida.push(t("No ritmo das últimas 8 semanas ({s} km por semana), {ano} fecha perto de {km} km: são os anéis laranja.", { s: num(P.porSemana), ano, km: num(Math.round(P.total / 10) * 10) }));
+      }
+      return saida;
     }
     if (nome === "semanas") {
       const R = M.semanas;
@@ -1069,8 +1095,10 @@ export function montarPontos(el, { atividades, pontos, rotas, perfil, evolucao, 
     }
     if (nome === "montes") return { numero: num(n), texto: t("km, cada um virou um ponto. Quanto maior o monte, mais vezes você passou ali.") };
     if (nome === "meta") {
-      if (M.batida) return { numero: dataCurta(M.batida), texto: t("meta de {meta} km batida.", { meta: num(M.meta) }) };
-      if (M.meta) return { numero: `${num(Math.floor((n / M.meta) * 100))}%`, texto: t("da meta de {meta} km.", { meta: num(M.meta) }) };
+      const P = M.projecao;
+      const fecha = P && P.porSemana > 0 ? ` ${t("No ritmo das últimas 8 semanas, o ano fecha perto de {km} km.", { km: num(Math.round(P.total / 10) * 10) })}` : "";
+      if (M.batida) return { numero: dataCurta(M.batida), texto: t("meta de {meta} km batida.", { meta: num(M.meta) }) + fecha };
+      if (M.meta) return { numero: `${num(Math.floor((n / M.meta) * 100))}%`, texto: t("da meta de {meta} km.", { meta: num(M.meta) }) + fecha };
       return { numero: num(n), texto: t("km em {ano}, em ordem de data.", { ano }) };
     }
     if (nome === "semanas") {
@@ -1109,6 +1137,7 @@ export function montarPontos(el, { atividades, pontos, rotas, perfil, evolucao, 
     if (nome === "montes" || nome === "meta") itens.push(treino, prova);
     if (nome === "meta") {
       if (M.meta && M.pontos.length < M.meta) itens.push(`<li><i class="anel"></i>${esc(t("falta para a meta"))}</li>`);
+      if (M.projecao?.porSemana > 0) itens.push(`<li><i class="anel" style="border-color:${cores.a}"></i>${esc(t("projeção até 31 dez"))}</li>`);
     }
     if (nome === "semanas") itens.push(`<li><i class="traco"></i>${esc(t("média por semana"))}</li>`, `<li><i class="anel"></i>${esc(t("semana sem corrida"))}</li>`);
     if (nome === "ritmo") {
