@@ -728,6 +728,27 @@ _TRES = r"(?<![\d.,])(?:3\s*km?|3[.,]?000\s*m)\b"
 TESTE_3K = re.compile(rf"\b(?:teste|test|prueba)\b\D{{0,15}}{_TRES}|{_TRES}\D{{0,15}}\b(?:teste|test|prueba)\b")
 
 
+# as distâncias de uma corrida inserida à mão, gravadas como o Strava grava os trechos (o 3 km só com
+# "teste" no título: o site não tem 3 km antes de 2026, e uma rodagem leve de 3 km viraria recorde)
+DIST_MANUAL = {"1K": 1000, "1 mile": 1609, "5K": 5000, "10K": 10000, "15K": 15000, "10 mile": 16090,
+               "20K": 20000, "Half-Marathon": 21097, "30K": 30000, "Marathon": 42195, "50K": 50000}
+
+
+def marcas_manuais(a: dict) -> list[tuple[str, int, int]]:
+    """As marcas de uma corrida inserida à mão: sem relógio, só o tempo total, que vale na distância em que
+    ela foi lançada (5 km, 10 km, meia...), de 0,5% a menos até 3% a mais; na meia e na maratona, a mesma
+    faixa das provas (21 km lançados valem como meia)."""
+    m, t = a.get("distance") or 0, a.get("elapsed_time") or a.get("moving_time") or 0
+    if not t:
+        return []
+    saida = []
+    for nome, dist in DIST_MANUAL.items():
+        minimo, maximo = PROVAS_OFICIAIS[nome][:2] if nome in PROVAS_OFICIAIS else (dist * 0.995, dist * 1.03)
+        if minimo <= m <= maximo:
+            saida.append((nome, dist, round(t)))
+    return saida
+
+
 def eh_teste_3k(a: dict) -> bool:
     """O título diz que o treino foi um teste de 3 km (sem acento e sem maiúsculas na comparação)."""
     nome = unicodedata.normalize("NFKD", a.get("name") or "").encode("ascii", "ignore").decode().lower()
@@ -786,31 +807,38 @@ def tres_km(a: dict, det: dict):
 
 
 def marcas_pessoais(atividades: list[dict], detalhes: dict, nao_sao_provas: set) -> tuple[dict, dict, dict]:
-    """Os recordes pessoais na linha do tempo, só com as corridas do site (as privadas e as inseridas à
-    mão ficam de fora, menos o teste de 3 km avisado no título), na ordem em que foram feitas.
+    """Os recordes pessoais na linha do tempo, só com as corridas do site (as privadas ficam de fora), na
+    ordem em que foram feitas. A corrida inserida à mão vale pelo tempo total (`marcas_manuais`).
 
-    Devolve o 3 km de cada corrida ({id: segundos}), a posição de cada trecho entre todos os feitos até
-    aquele treino ({(id, nome): 1, 2 ou 3}, o "2º melhor" da página do treino) e os recordes batidos em
-    cada treino ({id: [{nome, dist, t, antes: [t, data, id] ou None, oficial?, teste?}]}).
-    "teste" marca o 3 km que é o tempo inteiro de um teste avisado no título."""
-    tres, marcas = {}, []
+    Devolve as marcas que não vêm do Strava ({id: [{nome, dist, t}]}: o 3 km e as das corridas inseridas à
+    mão), a posição de cada trecho entre todos os feitos até aquele treino ({(id, nome): 1, 2 ou 3}, o
+    "2º melhor" da página do treino) e os recordes batidos em cada treino
+    ({id: [{nome, dist, t, antes: [t, data, id] ou None, oficial?, teste?, manual?}]}).
+    "teste" marca o 3 km que é o tempo inteiro de um teste avisado no título; "manual", o tempo total de
+    uma corrida inserida à mão (numa prova, fica "oficial")."""
+    extras, marcas = defaultdict(list), []
     for a in atividades:
-        if tipo(a) not in CORRIDA or (a.get("manual") and not eh_teste_3k(a)):
+        if tipo(a) not in CORRIDA:
             continue
         aid = str(a["id"])
         det = detalhes.get(aid) or {}
         quando = ((a.get("start_date_local") or "")[:19], a["id"])
+        prova = a.get("workout_type") == 1 and aid not in nao_sao_provas
         nomes = set()
+        if a.get("manual"):
+            for nome, dist, t in marcas_manuais(a):
+                extras[aid].append({"nome": nome, "dist": dist, "t": t})
+                marcas.append((quando, aid, nome, dist, t, "oficial" if prova else "manual"))
         for e in det.get("esforcos") or []:
             if e.get("t"):
                 marcas.append((quando, aid, e["nome"], round(e.get("dist") or 0), e["t"], False))
                 nomes.add(e["nome"])
         x = tres_km(a, det)
         if x:
-            tres[aid] = x
+            extras[aid].append({"nome": "3K", "dist": 3000, "t": x})
             teste = eh_teste_3k(a) and x == round(a.get("elapsed_time") or 0)
             marcas.append((quando, aid, "3K", 3000, x, "teste" if teste else False))
-        if a.get("workout_type") == 1 and aid not in nao_sao_provas and a.get("elapsed_time") and not a.get("manual"):
+        if prova and a.get("elapsed_time") and not a.get("manual"):
             m = a.get("distance") or 0
             for nome, (minimo, maximo, oficial) in PROVAS_OFICIAIS.items():
                 if minimo <= m <= maximo and nome not in nomes:
@@ -834,7 +862,7 @@ def marcas_pessoais(atividades: list[dict], detalhes: dict, nao_sao_provas: set)
         insort(feitos[nome], t)
     for lista in recordes.values():
         lista.sort(key=lambda r: r["dist"])
-    return tres, posicao, dict(recordes)
+    return dict(extras), posicao, dict(recordes)
 
 
 def montar_evolucao(atividades: list[dict], por_distancia: dict, zonas_fc: list[dict]) -> dict:
@@ -1045,8 +1073,12 @@ def gerar_site() -> None:
     zonas_priv = zonas_de_privacidade(atividades, perfil, sal)
     log(f"Zonas de privacidade: {len(zonas_priv)}.")
 
-    tres, posicao, recordes_treino = marcas_pessoais(atividades, detalhes, nao_sao_provas)
-    log(f"Recordes pessoais: {sum(len(x) for x in recordes_treino.values())} em {len(recordes_treino)} treinos; 3 km medido em {len(tres)} corridas.")
+    extras, posicao, recordes_treino = marcas_pessoais(atividades, detalhes, nao_sao_provas)
+    log(
+        f"Recordes pessoais: {sum(len(x) for x in recordes_treino.values())} em {len(recordes_treino)} treinos; "
+        f"3 km medido em {sum(e['nome'] == '3K' for x in extras.values() for e in x)} corridas; "
+        f"{sum(e['nome'] != '3K' for x in extras.values() for e in x)} marcas de corridas inseridas à mão."
+    )
 
     lugares, indice_lugar = [], {}
     compactas, rotas = [], []
@@ -1161,7 +1193,7 @@ def gerar_site() -> None:
             # a posição ("pr": 1 é recorde) é a do site, contada só com as corridas dele
             "esforcos": sorted(
                 [{"nome": e["nome"], "dist": e["dist"], "t": e["t"], "pr": posicao.get((aid, e["nome"]))} for e in det.get("esforcos") or []]
-                + ([{"nome": "3K", "dist": 3000, "t": tres[aid], "pr": posicao.get((aid, "3K"))}] if aid in tres else []),
+                + [{**e, "pr": posicao.get((aid, e["nome"]))} for e in extras.get(aid, [])],
                 key=lambda e: e["dist"] or 0,
             ),
             "recordes": recordes_treino.get(aid),
@@ -1186,8 +1218,8 @@ def gerar_site() -> None:
         if tipo(a) not in CORRIDA:
             continue
         aid = str(a["id"])
-        com_3k = [{"nome": "3K", "dist": 3000, "t": tres[aid]}] if aid in tres else []
-        for e in ((detalhes.get(aid) or {}).get("esforcos") or []) + com_3k:
+        # mais as marcas que não vêm do Strava: o 3 km e as das corridas inseridas à mão
+        for e in ((detalhes.get(aid) or {}).get("esforcos") or []) + extras.get(aid, []):
             if e.get("t"):
                 por_distancia[(e["nome"], round(e["dist"] or 0))].append(
                     {"t": e["t"], "id": a["id"], "d": a["start_date_local"][:10], "n": a.get("name") or ""}

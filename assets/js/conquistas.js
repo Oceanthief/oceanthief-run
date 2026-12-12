@@ -42,7 +42,7 @@ function tempo(s) {
 const feita = (a) => (a ? { data: a.data, id: a.id } : null);
 
 function calcular() {
-  const corridas = S.atividades.filter((a) => CORRIDA.has(a.t) && !a.ma && a.m > 0).sort((x, y) => x.data - y.data);
+  const corridas = S.atividades.filter((a) => CORRIDA.has(a.t) && a.m > 0).sort((x, y) => x.data - y.data);
   const lista = [];
   const add = (m) => lista.push(m);
 
@@ -268,7 +268,7 @@ function desenhar() {
     <dl class="faixa-numeros faixa-pagina cq-faixa">${faixa.map(([dt, dd]) => `<div class="num-capa"><dt class="rotulo">${esc(dt)}</dt><dd class="valor">${esc(dd)}</dd></div>`).join("")}</dl>
     ${destaque}
     ${grupos}
-    <p class="nota-pagina">${t("Tudo calculado sozinho a partir das corridas do Strava (caminhadas e atividades inseridas à mão não contam). Toque numa medalha para girá-la.")}</p>`;
+    <p class="nota-pagina">${t("Tudo calculado sozinho a partir das corridas do Strava, inclusive as inseridas à mão (caminhadas não contam). Toque numa medalha para girá-la.")}</p>`;
 
   girarMoeda($(".cq-destaque .fh-moeda"));
   // tocar numa medalha dá uma volta inteira nela

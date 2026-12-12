@@ -503,7 +503,7 @@ function recordes() {
           </tr>`;
         })
         .join("")}</tbody></table></div>
-      <p class="secundario" style="color:var(--texto-3);font-size:.8125rem;margin:.75rem 0 0">${t("Melhores trechos dentro de qualquer corrida, medidos pelo Strava.")} ${t("O 3 km é medido pelo site, na série de cada corrida com relógio, e conferido com os trechos do Strava.")} ${t("Na meia maratona e na maratona, o tempo das provas também conta, mesmo quando o GPS marcou um pouco menos.")} ${t("O tempo de cada trecho conta as paradas, como no Strava. Por isso pode ser maior que o tempo em movimento.")}${S.detalhados < corridas ? ` ${t("Ainda faltam detalhes de algumas corridas antigas: eles chegam aos poucos a cada sincronização.")}` : ""}</p>
+      <p class="secundario" style="color:var(--texto-3);font-size:.8125rem;margin:.75rem 0 0">${t("Melhores trechos dentro de qualquer corrida, medidos pelo Strava.")} ${t("O 3 km é medido pelo site, na série de cada corrida com relógio, e conferido com os trechos do Strava.")} ${t("Na meia maratona e na maratona, o tempo das provas também conta, mesmo quando o GPS marcou um pouco menos.")} ${t("Corridas inseridas à mão valem pelo tempo total, na distância em que foram lançadas.")} ${t("O tempo de cada trecho conta as paradas, como no Strava. Por isso pode ser maior que o tempo em movimento.")}${S.detalhados < corridas ? ` ${t("Ainda faltam detalhes de algumas corridas antigas: eles chegam aos poucos a cada sincronização.")}` : ""}</p>
       <a class="mais" href="evolucao.html">${t("Ver a evolução das marcas")}</a>`;
     corpo.querySelector("tbody").onclick = (ev) => {
       const tr = ev.target.closest("tr[data-id]");
