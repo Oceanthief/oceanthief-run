@@ -91,6 +91,35 @@ jobs:
           sed -i -E "s#import\(\"\./([a-z]+)\.js\"\)#import(\"./\1.js?v=$V\")#g" assets/js/*.js
           echo "Versão do código: $V"
 
+      # A imagem de prévia de cada treino (og/<id>.jpg, com a rota e os números) é desenhada com o Pillow.
+      # A versão fica presa na 12: uma versão nova não muda o desenho sem ninguém ver.
+      - name: Instalar o Pillow (para desenhar as imagens de prévia)
+        run: pip install "pillow==12.*"
+
+      # São quase mil imagens: desenhar todas a cada rodada seria lento. Elas ficam guardadas no cache do
+      # GitHub entre uma rodada e outra; cada rodada que muda alguma coisa guarda um cache novo, com nome
+      # único, e aqui volta o mais recente (o "restore-keys" pega o último que começa com previas-og-).
+      - name: Trazer as imagens de prévia da rodada anterior
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/og-cache
+          key: previas-og-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: previas-og-
+
+      # Desenha só os treinos novos ou que mudaram (o manifesto do cache diz quais) e copia todas para _site/og.
+      # Vem antes das páginas de treino: o previas.py só aponta para a imagem que existe.
+      - name: Imagens de prévia de cada treino
+        id: imagens
+        run: python scripts/imagens_previa.py _site --cache ~/og-cache
+
+      # Só guarda um cache novo quando alguma imagem foi desenhada ou apagada (o passo acima avisa).
+      - name: Guardar as imagens de prévia para a próxima rodada
+        if: steps.imagens.outputs.mudou == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/og-cache
+          key: previas-og-${{ github.run_id }}-${{ github.run_attempt }}
+
       # Uma página por treino (t/<id>.html), para o link no WhatsApp mostrar nome, distância e tempo.
       # Vem depois da etiqueta: as páginas são cópias da atividade.html já etiquetada.
       - name: Páginas de cada treino
