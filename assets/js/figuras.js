@@ -134,15 +134,25 @@ export function novaTela(altura) {
   return c;
 }
 
+// Os níveis de sombra da janela de compartilhar: "suave" (a sombra de sempre), "contorno" (borda escura
+// fina nas letras e sombra mais larga: firme em qualquer foto) e "faixa" (a sombra suave aqui, mais a
+// nuvem escura que compartilhar.js põe atrás do desenho). false (ou "nenhuma"): sem sombra.
+export const nivelDaSombra = (s) => (s === true ? "suave" : !s || s === "nenhuma" ? "nenhuma" : s);
+
 export function pincel(c, op) {
   const ctx = c.getContext("2d");
   const comEspaco = "letterSpacing" in ctx;
   const acento = CORES[op.cor] || CORES.neon;
   const fonte = (tam, peso, fam = FONTE) => `${peso} ${tam}px ${fam}`;
+  const nivel = nivelDaSombra(op.sombra);
+  const contorno = nivel === "contorno";
+  // No PNG transparente, que vai por cima de uma foto, os textos apagados ganham opacidade: um rótulo
+  // a 60% some numa foto clara. A ordem de importância continua: 60% vira 82%, 35% vira 71%.
+  const reforco = (a) => (op.transparente ? 0.55 + 0.45 * a : a);
   function sombra(ligada) {
-    const on = op.sombra && ligada;
-    ctx.shadowColor = on ? "rgba(0,0,0,0.55)" : "transparent";
-    ctx.shadowBlur = on ? 14 : 0;
+    const on = nivel !== "nenhuma" && ligada;
+    ctx.shadowColor = on ? (contorno ? "rgba(0,0,0,0.62)" : "rgba(0,0,0,0.55)") : "transparent";
+    ctx.shadowBlur = on ? (contorno ? 24 : 14) : 0;
     ctx.shadowOffsetY = on ? 2 : 0;
   }
   function medir(str, { tam = 30, peso = 600, espaco = 0, fam } = {}) {
@@ -164,19 +174,29 @@ export function pincel(c, op) {
     const x0 = alinhar === "right" ? x - w : alinhar === "center" ? x - w / 2 : x;
     ctx.save();
     sombra(true);
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = reforco(alpha);
     ctx.fillStyle = cor;
     ctx.font = fonte(tamF, peso, fam);
     ctx.textBaseline = base;
     ctx.textAlign = "left";
+    // no contorno, a borda escura vem antes e a letra por cima (a metade de dentro da borda fica coberta)
+    if (contorno) {
+      ctx.strokeStyle = "rgba(0,0,0,0.7)";
+      ctx.lineWidth = Math.min(7, Math.max(3.5, tamF / 10));
+      ctx.lineJoin = "round";
+    }
+    const escrever = (txt, px) => {
+      if (contorno) ctx.strokeText(txt, px, y);
+      ctx.fillText(txt, px, y);
+    };
     if (comEspaco) {
       ctx.letterSpacing = `${espaco}px`;
-      ctx.fillText(str, x0, y);
-    } else if (!espaco) ctx.fillText(str, x0, y);
+      escrever(str, x0);
+    } else if (!espaco) escrever(str, x0);
     else {
       let cx = x0;
       for (const ch of str) {
-        ctx.fillText(ch, cx, y);
+        escrever(ch, cx);
         cx += ctx.measureText(ch).width + espaco;
       }
     }
@@ -185,6 +205,21 @@ export function pincel(c, op) {
   }
   function linha(pts, { cor = BRANCO, larg = 2, alpha = 1, traco = null, fechar = false, comSombra = true } = {}) {
     if (pts.length < 2) return;
+    // no contorno, um traço escuro mais largo por baixo
+    if (contorno && comSombra) {
+      ctx.save();
+      ctx.globalAlpha = 0.5 * alpha;
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = larg + 5;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      if (traco) ctx.setLineDash(traco);
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      if (fechar) ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     sombra(comSombra);
     ctx.globalAlpha = alpha;
@@ -216,7 +251,8 @@ export function pincel(c, op) {
   }
   function caixa(x, y, w, h, { cor = BRANCO, larg = 2, alpha = 0.9, preencher = null, alphaFundo = 1, raio = 0 } = {}) {
     ctx.save();
-    sombra(false);
+    // no PNG transparente as caixas também ganham sombra: sem ela, o contorno fino some na foto
+    sombra(!!op.transparente);
     ctx.beginPath();
     if (raio && ctx.roundRect) ctx.roundRect(x, y, w, h, raio);
     else ctx.rect(x, y, w, h);
@@ -284,8 +320,8 @@ export function pincel(c, op) {
     const H = c.height;
     const xs = [M, M + (LARGURA - 2 * M) / 3, M + ((LARGURA - 2 * M) * 2) / 3, LARGURA - M];
     ctx.save();
-    sombra(false);
-    ctx.globalAlpha = 0.28;
+    sombra(!!op.transparente);
+    ctx.globalAlpha = op.transparente ? 0.36 : 0.28;
     ctx.strokeStyle = BRANCO;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -310,7 +346,7 @@ export function pincel(c, op) {
       texto(l, xs[i], H - 10, { tam: 22, peso: 500, alpha: 0.55, alinhar: "center" });
     });
   }
-  return { ctx, acento, texto, medir, linha, area, caixa, bola, quadrado, triangulo, seta, grade };
+  return { ctx, acento, nivel, texto, medir, linha, area, caixa, bola, quadrado, triangulo, seta, grade };
 }
 
 // o nome do treino à esquerda e a data à direita, na cor de destaque
@@ -1348,7 +1384,7 @@ function figRotaPlacar(D, op) {
   p.texto(limparNome(D.a.n), x0, 815, { tam: 68, peso: 700, alpha: 0.82, max: LARGURA - x0 - M });
   const desc = descida(D);
   const linhas = [
-    [D.a.prova ? t("Tempo de prova") : t("Tempo total"), relogio(tempoDe(D.a)), true],
+    [D.a.prova && D.a.e ? t("Tempo de prova") : t("Tempo em movimento"), relogio(tempoDe(D.a)), true],
     [t("Distância"), distTxt(D.a.m)],
     [t("Subida"), MAIUSC(elev(D.a.el || 0))],
     desc != null ? [t("Descida"), MAIUSC(elev(desc))] : null,
@@ -1428,7 +1464,7 @@ function figRotaVertical(D, op) {
   quebrar(p, limparNome(D.a.n), 290, 28, 4).slice(0, 2).forEach((l, i) => p.texto(l, 150, 480 + i * 38, { tam: 28, peso: 500, cor: p.acento, espaco: 4, max: 300 }));
   const wt = p.medir(relogio(tempoDe(D.a)), { tam: 28, peso: 600, espaco: 3 });
   p.texto(relogio(tempoDe(D.a)), LARGURA - 150, 480, { tam: 28, peso: 600, cor: p.acento, espaco: 3, alinhar: "right" });
-  p.texto(MAIUSC(t("Tempo total")), LARGURA - 150 - wt - 30, 480, { tam: 28, peso: 500, cor: p.acento, espaco: 4, alinhar: "right" });
+  p.texto(MAIUSC(D.a.prova && D.a.e ? t("Tempo de prova") : t("Tempo")), LARGURA - 150 - wt - 30, 480, { tam: 28, peso: 500, cor: p.acento, espaco: 4, alinhar: "right" });
   const mk = melhorKm(D);
   const escolher = (lista) => lista.filter(Boolean).slice(0, 4);
   const esquerda = escolher([
@@ -1968,6 +2004,7 @@ export const FIGURAS = [
 let logoDopa = null;
 
 export const pngDe = (canvas) => new Promise((r) => canvas.toBlob(r, "image/png"));
+export const jpgDe = (canvas, q = 0.92) => new Promise((r) => canvas.toBlob(r, "image/jpeg", q));
 
 // espera a letra condensada carregar: sem ela, o canvas desenharia com a letra reserva
 export async function carregarFonte() {

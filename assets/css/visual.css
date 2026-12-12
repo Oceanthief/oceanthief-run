@@ -4598,3 +4598,33 @@ a.mais {
 .abertura .painel-foto .contagem .fh-grito::before {
   background: #f2b08a;
 }
+
+/* ------------------------------------------ compartilhar: sombra em níveis, formato e foto de fundo */
+.fig-linha {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.fig-rotulo {
+  color: var(--texto-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.fig-linha .abas {
+  flex-wrap: wrap;
+}
+
+/* o nível que a sombra automática escolheu, ao lado do nome da figura */
+.fig-nivel {
+  margin-left: 0.5rem;
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* com a foto já na imagem, a prévia não precisa de fundo atrás */
+.fig-previa.com-foto {
+  background: none;
+}

@@ -393,11 +393,30 @@ def enxugar_detalhe(d: dict) -> dict:
         }
         for s in d.get("splits_metric") or []
     ]
+    # as voltas do relógio: o botão de volta, a volta automática ou cada passo de um treino estruturado
+    # (num intervalado, cada tiro e cada recuperação). Uma volta só é o treino inteiro: não guarda.
+    voltas = [
+        {
+            "m": round(v.get("distance") or 0),
+            "s": v.get("moving_time"),
+            "se": v.get("elapsed_time"),
+            "v": round(v.get("average_speed") or 0, 3),
+            "hr": round(v["average_heartrate"]) if v.get("average_heartrate") else None,
+            "hrx": round(v["max_heartrate"]) if v.get("max_heartrate") else None,
+            "cad": round(v["average_cadence"], 1) if v.get("average_cadence") else None,
+            "el": round(v.get("total_elevation_gain") or 0, 1),
+        }
+        for v in d.get("laps") or []
+    ]
     return {
         "esforcos": esforcos,
         "parciais": parciais,
         "calorias": round(d["calories"]) if d.get("calories") else None,
         "aparelho": d.get("device_name"),
+        # "voltas" existir (mesmo vazia) marca o detalhe no formato novo: os antigos são baixados de novo
+        "voltas": voltas if len(voltas) > 1 else [],
+        # o texto que a pessoa escreveu no Strava
+        "descricao": (d.get("description") or "").strip()[:3000],
     }
 
 
@@ -500,7 +519,7 @@ def enxugar_atleta(a: dict) -> dict:
     }
 
 
-def sincronizar_strava(env: dict, max_detalhes: int, esperar: bool, max_series: int = 60) -> None:
+def sincronizar_strava(env: dict, max_detalhes: int, esperar: bool, max_series: int = 60, max_revisitas: int = 30) -> None:
     api = Strava(env, esperar)
     api.autenticar()
 
@@ -533,6 +552,15 @@ def sincronizar_strava(env: dict, max_detalhes: int, esperar: bool, max_series: 
     # por último, os que já têm detalhes mas com parciais que não fecham com o tempo do treino
     # (o detalhe antigo continua valendo até o novo chegar)
     faltando += [a for a in todas if str(a["id"]) in detalhes and parciais_desencontradas(detalhes[str(a["id"])], a)]
+    # e, aos poucos, os baixados antes de o site guardar as voltas e a descrição (as corridas mais
+    # recentes primeiro): uns 30 por rodada, para sobrar folga na cota diária do Strava
+    revisitar = [
+        a for a in sorted(todas, key=lambda x: x["start_date"], reverse=True)
+        if str(a["id"]) in detalhes and "voltas" not in detalhes[str(a["id"])] and a not in faltando
+        and (a.get("sport_type") or a.get("type")) in COM_DETALHE and not a.get("manual")
+    ]
+    revisitar.sort(key=lambda a: (a.get("sport_type") or a.get("type")) not in CORRIDA)
+    faltando += revisitar[:max_revisitas]
     if faltando:
         alvo = min(len(faltando), max_detalhes)
         log(f"Baixando detalhes de {alvo} de {len(faltando)} treinos que ainda não têm...")
@@ -865,6 +893,78 @@ def marcas_pessoais(atividades: list[dict], detalhes: dict, nao_sao_provas: set)
     return dict(extras), posicao, dict(recordes)
 
 
+# ------------------------------------------------------------ leitura do treino
+
+def tempos_da_serie(s: dict) -> list:
+    """O tempo de cada ponto da série: o real, se veio, ou a conta pela velocidade (séries antigas)."""
+    d = s.get("d") or []
+    if len(s.get("t") or []) == len(d):
+        return s["t"]
+    v, saida = s.get("v") or [], [0.0]
+    for i in range(1, len(d)):
+        media = ((v[i] if i < len(v) and v[i] else 0) + (v[i - 1] if i - 1 < len(v) and v[i - 1] else 0)) / 2
+        saida.append(saida[-1] + ((d[i] - d[i - 1]) / media if media > 0.3 else 0))
+    return saida
+
+
+def tempo_nas_zonas(s: dict, zonas: list[dict]) -> list | None:
+    """Segundos em cada zona de FC, pela série do treino (as zonas do Strava: a última não tem teto)."""
+    zonas = [z for z in zonas or [] if z.get("max") != 0]
+    hr, d = s.get("hr") or [], s.get("d") or []
+    if len(zonas) < 3 or len(hr) != len(d) or not any(hr):
+        return None
+    t = tempos_da_serie(s)
+    z = [0.0] * len(zonas)
+    for i in range(1, len(d)):
+        dt = t[i] - t[i - 1]
+        if not hr[i] or dt <= 0 or dt > 180:
+            continue
+        k = next((j for j, x in enumerate(zonas) if x["max"] < 0 or hr[i] < x["max"]), len(zonas) - 1)
+        z[k] += dt
+    return [round(x) for x in z] if any(z) else None
+
+
+NOMES_DE_INTERVALADO = re.compile(r"\b\d+\s*x\s*\d|\btiros?\b|interval|fartlek|\brepeti|\bseries\b|repeats")
+
+
+def eh_intervalado(voltas: list) -> bool:
+    """Voltas que alternam rápido e devagar: três ou mais blocos de voltas pelo menos 12% mais rápidas que
+    a mediana, separados por voltas mais lentas. Num treino contínuo com volta automática a cada km, as
+    voltas têm quase o mesmo ritmo e não passam nesta conta."""
+    vs = [v["v"] for v in voltas if (v.get("m") or 0) >= 100 and v.get("v")]
+    if len(vs) < 5:
+        return False
+    mediana = sorted(vs)[len(vs) // 2]
+    blocos, antes = 0, False
+    for v in vs:
+        rapida = v >= mediana * 1.12
+        if rapida and not antes:
+            blocos += 1
+        antes = rapida
+    return blocos >= 3
+
+
+def tipo_de_treino(a: dict, prova: bool, voltas: list, zonas: list | None) -> str | None:
+    """O tipo da corrida, para a análise da página do treino, os filtros e o plano: prova, intervalado,
+    longão, limiar ou leve. Pela marcação do Strava (prova, longão, treino), pelas voltas do relógio,
+    pelo título, pela distância e pelo tempo nas zonas de FC."""
+    if tipo(a) not in CORRIDA:
+        return None
+    if prova:
+        return "prova"
+    nome = unicodedata.normalize("NFKD", a.get("name") or "").encode("ascii", "ignore").decode().lower()
+    m, s = a.get("distance") or 0, a.get("moving_time") or 0
+    if eh_intervalado(voltas) or NOMES_DE_INTERVALADO.search(nome):
+        return "intervalado"
+    if a.get("workout_type") == 2 or m >= 18000 or s >= 95 * 60:
+        return "longao"
+    if zonas and s >= 15 * 60 and sum(zonas[2:]) >= 0.4 * sum(zonas):
+        return "limiar"
+    if a.get("workout_type") == 3:
+        return "limiar"
+    return "leve"
+
+
 def montar_evolucao(atividades: list[dict], por_distancia: dict, zonas_fc: list[dict]) -> dict:
     """Os dados da página Evolução.
 
@@ -1161,6 +1261,13 @@ def gerar_site() -> None:
             c["cl"] = [cl["temp"], cl.get("cod"), cl.get("chuva", 0)]
         if det.get("aparelho"):
             c["ap"] = det["aparelho"]
+        serie = ler_json(SERIES / f"{aid}.json", {}) or None
+        if tipo(a) in CORRIDA:
+            # o tempo em cada zona de FC (para o 80/20 e a distribuição de intensidade da Evolução)
+            z = tempo_nas_zonas(serie or {}, zonas.get("fc") or [])
+            if z:
+                c["z"] = z
+            c["tp"] = tipo_de_treino(a, bool(c.get("prova")), det.get("voltas") or [], z)
         compactas.append(c)
 
         # vários trechos vão no mesmo texto, separados por espaço (que não existe no formato polyline)
@@ -1197,11 +1304,15 @@ def gerar_site() -> None:
                 key=lambda e: e["dist"] or 0,
             ),
             "recordes": recordes_treino.get(aid),
-            "serie": ler_json(SERIES / f"{aid}.json", {}) or None,
+            "serie": serie,
+            # as voltas do relógio e o texto escrito no Strava (os treinos baixados antes de o site
+            # guardar isso vão ganhando os dois aos poucos)
+            "voltas": det.get("voltas") or None,
+            "desc": det.get("descricao") or None,
             "clima": cl,
             "lugar": lugares[lugar_idx] if lugar_idx is not None else None,
         }
-        for chave in ("re", "wx", "wp", "kj", "altx", "altn", "temp", "cortada", "recordes"):
+        for chave in ("re", "wx", "wp", "kj", "altx", "altn", "temp", "cortada", "recordes", "voltas", "desc"):
             if arquivo.get(chave) is None:
                 arquivo.pop(chave, None)
         gravar_json(pasta_ativ / f"{aid}.json", arquivo, compacto=True)
@@ -1266,6 +1377,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--max-detalhes", type=int, default=80, help="quantos treinos detalhar nesta rodada")
     parser.add_argument("--max-series", type=int, default=60, help="quantas séries (altimetria, ritmo, FC) baixar nesta rodada")
+    parser.add_argument("--max-revisitas", type=int, default=30, help="quantos detalhes antigos (sem as voltas) baixar de novo nesta rodada")
     parser.add_argument("--so-gerar", action="store_true", help="não fala com o Strava; só refaz os arquivos")
     parser.add_argument("--sem-esperar", action="store_true", help="não espera a janela de 15 min do Strava")
     args = parser.parse_args()
@@ -1285,7 +1397,7 @@ def main() -> int:
             for arquivo in ("site.json", "rotas.json"):
                 (SAIDA / arquivo).unlink(missing_ok=True)
         esperar = not args.sem_esperar and not os.environ.get("CI")
-        sincronizar_strava(env, args.max_detalhes, esperar, args.max_series)
+        sincronizar_strava(env, args.max_detalhes, esperar, args.max_series, args.max_revisitas)
         atividades = ler_json(LOCAL / "atividades.json", [])
         sincronizar_lugares(atividades)
         sincronizar_clima(atividades)

@@ -252,22 +252,26 @@ function grao() {
 // o café do site, com um brilho quente atrás do título e grão de papel impresso
 function fundo(p, op) {
   if (op.fundo === "transparente") return;
-  const { ctx } = p;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
+  pintarFundoCafe(p.ctx, W, H);
+}
+
+// o mesmo fundo em qualquer tamanho: a janela de compartilhar usa para os formatos de feed
+export function pintarFundoCafe(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, "#24130B");
   g.addColorStop(0.5, CAFE);
   g.addColorStop(1, "#100704");
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  const r = ctx.createRadialGradient(W * 0.9, 140, 0, W * 0.9, 140, 980);
+  ctx.fillRect(0, 0, w, h);
+  const r = ctx.createRadialGradient(w * 0.9, 140, 0, w * 0.9, 140, 980);
   r.addColorStop(0, "rgba(182,81,39,0.34)");
   r.addColorStop(1, "rgba(182,81,39,0)");
   ctx.fillStyle = r;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, w, h);
   ctx.save();
   ctx.globalAlpha = 0.05;
   ctx.fillStyle = ctx.createPattern(grao(), "repeat");
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }
 
