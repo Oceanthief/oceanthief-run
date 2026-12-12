@@ -5,6 +5,7 @@ import {
 } from "./comum.js";
 import { barrasH } from "./graficos.js";
 import { abrirCompartilhar } from "./compartilhar.js";
+import { blocoAnalise, blocoDescricao, blocoVoltas, creditoRelogio, preencherPercurso } from "./leitura.js";
 
 iniciarDicas();
 // atividade.html?id=123 ou a página própria do treino, t/123.html
@@ -67,14 +68,18 @@ function desenhar() {
       <span class="tipo"><i style="background:${corGrupo(g)}"></i>${esc(nomeTipo(T.t))}${T.prova ? `, ${t("prova")}` : ""}${T.pessoas > 1 ? plural(T.pessoas - 1, ", com mais {n} pessoa", ", com mais {n} pessoas") : ""}</span>
       <h1>${esc(T.n)}</h1>
       <p class="quando">${esc(t("{dia}, {data}, às {hora}", { dia: diaSemana(T.data), data: dataLonga(T.data), hora: hora(T.data) }))}${lugar ? esc(t(", em {lugar}", { lugar })) : ""}${clima ? `. ${esc(clima)}` : ""}.</p>
+      ${blocoDescricao(T)}
       ${g === "corrida" || g === "caminhada" ? `<button type="button" class="botao-compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>${t("Compartilhar")}</button>` : ""}
     </header>
     ${blocoRecordes()}
     <dl class="treino-medidas">${medidas.slice(0, 8).map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join("")}</dl>
+    ${g === "corrida" ? blocoAnalise(T, corridas(), S.zonas_fc) : ""}
+    ${blocoVoltas(T)}
     <div class="treino-grade">
       <div>
         ${T.rota ? `<div class="mapa" id="mapa-treino" role="region" aria-label="${esc(t("Mapa da rota"))}"></div>${T.cortada ? `<p class="secundario" style="color:var(--texto-3);font-size:.8125rem;margin:.5rem 0 0">${t("Partes desta rota ficam escondidas, para proteger a privacidade.")}</p>` : ""}` : `<p class="vazio">${T.oculta ? t("O mapa deste treino fica escondido, para proteger a privacidade.") : t("Este treino não tem mapa: foi feito em lugar fechado ou com o GPS desligado.")}</p>`}
         <a class="ver-strava" href="https://www.strava.com/activities/${encodeURIComponent(T.id)}">View on Strava</a>
+        ${creditoRelogio(T)}
       </div>
       <div>
         ${T.parciais?.length > 1 ? `<h3 class="bloco-titulo">${t("Parciais")}</h3><p class="nota" style="color:var(--texto-3);font-size:.8125rem;margin:-.5rem 0 .9rem">${t("Barra maior, quilômetro mais rápido.")}</p><div id="parciais"></div>` : ""}
@@ -110,7 +115,10 @@ function desenhar() {
   }
   desenharSerie();
   if (T.rota) desenharMapa();
+  if (g === "corrida") preencherPercurso(T, corridas()).catch(() => {});
 }
+
+const corridas = () => LISTA.filter((a) => a.grupo === "corrida");
 
 // Os recordes pessoais deste treino: a sincronização compara cada trecho com todos os feitos antes,
 // só com as corridas do site. As distâncias em milhas só aparecem para quem escolheu milhas.

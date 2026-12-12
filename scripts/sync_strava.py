@@ -946,8 +946,8 @@ def eh_intervalado(voltas: list) -> bool:
 
 def tipo_de_treino(a: dict, prova: bool, voltas: list, zonas: list | None) -> str | None:
     """O tipo da corrida, para a análise da página do treino, os filtros e o plano: prova, intervalado,
-    longão, limiar ou leve. Pela marcação do Strava (prova, longão, treino), pelas voltas do relógio,
-    pelo título, pela distância e pelo tempo nas zonas de FC."""
+    longão, limiar ou leve. Pela marcação do Strava (prova, longão), pelas voltas do relógio, pelo título,
+    pela distância e pelo tempo nas zonas de FC."""
     if tipo(a) not in CORRIDA:
         return None
     if prova:
@@ -958,9 +958,9 @@ def tipo_de_treino(a: dict, prova: bool, voltas: list, zonas: list | None) -> st
         return "intervalado"
     if a.get("workout_type") == 2 or m >= 18000 or s >= 95 * 60:
         return "longao"
+    # a marcação "treino" do Strava (workout_type 3) aparece em muita corrida comum: só o tempo nas zonas
+    # de FC decide o limiar
     if zonas and s >= 15 * 60 and sum(zonas[2:]) >= 0.4 * sum(zonas):
-        return "limiar"
-    if a.get("workout_type") == 3:
         return "limiar"
     return "leve"
 

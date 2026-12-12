@@ -4628,3 +4628,135 @@ a.mais {
 .fig-previa.com-foto {
   background: none;
 }
+
+/* ------------------------------------------ página do treino: análise, zonas, voltas e descrição */
+.treino-desc {
+  max-width: 68ch;
+  margin: 0.9rem 0 0;
+  color: var(--texto);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.treino-analise,
+.treino-voltas {
+  margin-top: 2rem;
+}
+
+.analise-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0;
+  border-top: 1px solid var(--linha);
+}
+
+.analise-item {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  padding: 0.9rem 1.25rem 1rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.analise-item[hidden] {
+  display: none;
+}
+
+.analise-item b {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.analise-item span {
+  color: var(--texto-2);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.analise-item a {
+  color: inherit;
+  font-weight: 650;
+}
+
+.analise-rotulo {
+  margin: 0 0 0.6rem;
+  color: var(--texto-2);
+  font-size: 0.875rem;
+}
+
+.analise-zonas {
+  margin-top: 1.4rem;
+}
+
+.zonas-barra {
+  display: flex;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.zonas-barra i {
+  display: grid;
+  place-items: center;
+  min-width: 2px;
+  color: #fff;
+  font-style: normal;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.zonas-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--texto-2);
+  font-size: 0.8125rem;
+}
+
+.zonas-legenda i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.zonas-legenda b {
+  color: var(--texto);
+}
+
+.tabela-rolavel {
+  overflow-x: auto;
+}
+
+.voltas tr.tiro td {
+  color: var(--texto);
+  font-weight: 700;
+}
+
+.selo-tiro {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-size: 0.6875rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* a Garmin pede o nome do relógio junto dos dados que vêm dele */
+.credito-relogio {
+  margin: 0.4rem 0 0;
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+}

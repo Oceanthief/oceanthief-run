@@ -6,9 +6,11 @@
 // Cada figura é desenhada num <canvas> de 1080 px de largura (a altura muda de uma para outra) e sai
 // em PNG pelo canvas.toBlob, que já guarda a transparência.
 import {
-  chaveDia, DIAS_CURTOS, dataCurta, dataLonga, distValor, elev, getUnidade, grupoDe, hora, LOCALE, MESES_CURTOS, NOMES_ESFORCO, num, relogio, rotuloDist, semAcento, t, trechosRota,
+  chaveDia, DIAS_CURTOS, dataCurta, dataLonga, distValor, elev, getUnidade, grupoDe, hora, inicioSemana, LOCALE, MESES_CURTOS, NOMES_ESFORCO, num, plural, relogio, rotuloDist, semAcento, t, trechosRota,
 } from "./comum.js";
 import { esforcosEm } from "./previsao.js";
+import { desacoplamento, entreParecidas, formaFadiga, ritmoAjustado, tempoEquivalente, vdotAtual } from "./analise.js";
+import { voltasUteis } from "./leitura.js";
 
 export const LARGURA = 1080;
 // as cores de destaque: o verde-limão das artes da Coros, o laranja do site, o creme, o branco,
@@ -1972,6 +1974,397 @@ function figRecorde(D, op) {
 // --------------------------------------------------------------- catálogo
 // `pronta(D)`: se o treino tem o que a figura precisa. Uma figura nova pode entrar com `nova: true`:
 // fica escondida no site e só aparece com ?figuras=novas no endereço do treino, até ser aprovada.
+// ------------------------------------------------------------------ figuras de leitura do treino
+// As figuras que contam o que o treino significa: a semana, o que dá para correr hoje, o 80/20, a base
+// aeróbica, a posição entre corridas parecidas, a forma e a fadiga, os tiros, o ritmo no plano e o
+// mesmo percurso feito antes. As contas vêm de analise.js.
+const corridasDe = (D) => D.atividades.filter((a) => a.grupo === "corrida");
+const sinal = (s) => (s > 0 ? "+" : s < 0 ? "−" : "");
+const relogioSinal = (s) => `${sinal(Math.round(s))}${relogio(Math.abs(Math.round(s)))}`;
+const pctTxt = (v) => `${num(Math.round(v))}%`;
+// posição: "4º" em português e espanhol, "#4" em inglês
+const emIngles = LOCALE.startsWith("en");
+const ordem = (n) => (emIngles ? `#${n}` : `${n}º`);
+// variação percentual com a seta: "▲ 12%"
+function variacaoTxt(atual, antes) {
+  if (!antes) return null;
+  const v = (atual / antes - 1) * 100;
+  if (Math.abs(v) < 0.5) return { dir: "igual", texto: "0%" };
+  return { dir: v > 0 ? "cima" : "baixo", texto: pctTxt(Math.abs(v)) };
+}
+function blocoComparacao(p, x, y, rotulo, atual, antes, detalhe) {
+  p.texto(MAIUSC(rotulo), x, y, { tam: 28, peso: 500, espaco: 1.5, alpha: 0.72, max: 470 });
+  const v = variacaoTxt(atual, antes);
+  if (!v) {
+    p.texto(MAIUSC(t("Sem treino")), x, y + 64, { tam: 52, peso: 700, alpha: 0.6 });
+    return;
+  }
+  if (v.dir !== "igual") p.triangulo(x + 18, y + 44, 30, v.dir, v.dir === "cima" ? p.acento : BRANCO);
+  p.texto(v.texto, x + (v.dir === "igual" ? 0 : 48), y + 64, { tam: 64, peso: 700, cor: v.dir === "cima" ? p.acento : BRANCO });
+  if (detalhe) p.texto(MAIUSC(detalhe), x, y + 106, { tam: 26, peso: 500, alpha: 0.7, max: 470 });
+}
+
+// 1. Semana: os sete dias da semana do treino, com a anterior e a mesma semana do ano passado
+function semanaDoTreino(D) {
+  const grupo = grupoDe(D.a.t);
+  const ini = inicioSemana(D.data);
+  const dia = (base, n) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + n);
+  const daSemana = (i0) => {
+    const fim = dia(i0, 7);
+    return D.atividades.filter((a) => a.grupo === grupo && a.data >= i0 && a.data < fim);
+  };
+  const lista = daSemana(ini);
+  const dias = Array.from({ length: 7 }, (_, i) => dia(ini, i));
+  const anoPassado = dia(ini, -364);
+  const soma = (l) => l.reduce((t0, a) => t0 + a.m, 0);
+  return {
+    grupo, ini, dias,
+    porDia: dias.map((d) => lista.filter((a) => a.dia === chaveDia(d)).reduce((t0, a) => t0 + a.m, 0)),
+    m: soma(lista), s: lista.reduce((t0, a) => t0 + a.s, 0), n: lista.length,
+    antes: soma(daSemana(dia(ini, -7))),
+    anoPassado: D.atividades.some((a) => a.data < anoPassado) ? soma(daSemana(anoPassado)) : null,
+    anoAntes: anoPassado.getFullYear(),
+  };
+}
+function figSemana(D, op) {
+  const W = semanaDoTreino(D);
+  const c = novaTela(1130);
+  const p = pincel(c, op);
+  p.grade();
+  const fim = W.dias[6];
+  const titulo = W.ini.getMonth() === fim.getMonth()
+    ? t("Semana de {a} a {b} {mes}", { a: W.ini.getDate(), b: fim.getDate(), mes: MESES_CURTOS[fim.getMonth()] })
+    : t("Semana de {a} {m1} a {b} {m2}", { a: W.ini.getDate(), m1: MESES_CURTOS[W.ini.getMonth()], b: fim.getDate(), m2: MESES_CURTOS[fim.getMonth()] });
+  p.texto(MAIUSC(titulo), M, 84, { tam: 34, peso: 600, cor: p.acento, espaco: 2, max: 700 });
+  p.texto(MAIUSC(W.grupo === "corrida" ? t("Corrida") : t("Caminhada")), LARGURA - M, 84, { tam: 34, peso: 600, cor: p.acento, espaco: 2, alinhar: "right" });
+  const w = p.texto(num(distValor(W.m), 1), M - 4, 270, { tam: 190, peso: 700 });
+  p.texto(U(), M + w + 10, 270, { tam: 64, peso: 600 });
+  const resumo = [plural(W.n, W.grupo === "corrida" ? "{n} corrida" : "{n} caminhada", W.grupo === "corrida" ? "{n} corridas" : "{n} caminhadas"), relogio(W.s)].join("  ·  ");
+  p.texto(MAIUSC(resumo), M, 330, { tam: 36, peso: 600, alpha: 0.9 });
+  // as barras de segunda a domingo; o dia deste treino em branco
+  const r = { x: M, y: 420, w: LARGURA - 2 * M, h: 330 };
+  const maior = Math.max(...W.porDia, 1000);
+  const gap = 26;
+  const bw = (r.w - gap * 6) / 7;
+  W.porDia.forEach((m, i) => {
+    const x = r.x + i * (bw + gap);
+    const hoje = chaveDia(W.dias[i]) === D.a.dia;
+    p.caixa(x, r.y, bw, r.h, { larg: 0, preencher: BRANCO, alphaFundo: 0.08 });
+    if (m > 0) {
+      const h = Math.max(8, (m / maior) * r.h);
+      p.caixa(x, r.y + r.h - h, bw, h, { larg: 0, preencher: hoje ? BRANCO : p.acento, alphaFundo: 1 });
+      p.texto(num(distValor(m), 1), x + bw / 2, r.y + r.h - h - 16, { tam: 30, peso: 700, alinhar: "center" });
+    }
+    p.texto(MAIUSC(DIAS_CURTOS[i]), x + bw / 2, r.y + r.h + 48, { tam: 30, peso: 600, alinhar: "center", alpha: hoje ? 1 : 0.75, cor: hoje ? p.acento : BRANCO });
+  });
+  const y = 900;
+  blocoComparacao(p, M, y, t("Contra a semana anterior"), W.m, W.antes, W.antes ? distTxt(W.antes, 1) : "");
+  if (W.anoPassado != null) blocoComparacao(p, 560, y, t("Contra a mesma semana de {ano}", { ano: W.anoAntes }), W.m, W.anoPassado, W.anoPassado ? distTxt(W.anoPassado, 1) : "");
+  return c;
+}
+
+// 2. Hoje eu faria: os tempos equivalentes pelo VDOT da melhor marca dos 12 meses até o treino
+function vdotDoTreino(D) {
+  const corridas = corridasDe(D);
+  const porId = new Map(D.atividades.map((a) => [a.id, a]));
+  const ate = new Date(D.data.getFullYear(), D.data.getMonth(), D.data.getDate() + 1).getTime();
+  return vdotAtual(D.evolucao, corridas, porId, ate);
+}
+function figHojeFaria(D, op) {
+  const base = vdotDoTreino(D);
+  const c = novaTela(1080);
+  const p = pincel(c, op);
+  p.grade();
+  const recente = Date.now() - D.data.getTime() < 14 * 864e5;
+  p.texto(MAIUSC(recente ? t("Hoje eu faria") : t("Nesta época eu faria")), M, 150, { tam: 96, peso: 700, max: LARGURA - 2 * M });
+  p.texto(MAIUSC(t("Tempos equivalentes pela melhor marca dos últimos 12 meses")), M, 206, { tam: 28, peso: 500, alpha: 0.75, espaco: 1, max: LARGURA - 2 * M });
+  const linhas = [["5K", 5000], ["10K", 10000], ["Half-Marathon", 21097.5], ["Marathon", 42195]];
+  linhas.forEach(([nome, m], i) => {
+    const y = 330 + i * 150;
+    const tempo = tempoEquivalente(base.vdot, m);
+    const alvo = nome === "Marathon";
+    p.linha([[M, y - 76], [LARGURA - M, y - 76]], { larg: 2, alpha: 0.4, comSombra: false });
+    p.texto(MAIUSC(NOMES_ESFORCO[nome] || nome), M, y + 6, { tam: 46, peso: 600, espaco: 1, cor: alvo ? p.acento : BRANCO });
+    p.texto(ritmoTxt(ritmoDe(m, tempo)), M, y + 48, { tam: 28, peso: 500, alpha: 0.7 });
+    p.texto(relogio(tempo), LARGURA - M, y + 30, { tam: 104, peso: 700, alinhar: "right", cor: alvo ? p.acento : BRANCO });
+  });
+  const de = t("Base: {d} em {tempo} ({data})", { d: NOMES_ESFORCO[base.nome] || base.nome, tempo: relogio(base.t), data: dataLonga(base.data) });
+  p.texto(MAIUSC(de), M, 960, { tam: 30, peso: 600, max: LARGURA - 2 * M });
+  p.texto(MAIUSC(t("VDOT {v} · fórmula de Jack Daniels", { v: num(base.vdot, 1) })), M, 1006, { tam: 26, peso: 500, alpha: 0.65, espaco: 1 });
+  return c;
+}
+
+// 3. 80/20: o tempo em cada zona de FC nas corridas dos 28 dias até o treino
+function zonasDoMes(D) {
+  const fim = new Date(D.data.getFullYear(), D.data.getMonth(), D.data.getDate() + 1);
+  const ini = new Date(fim.getFullYear(), fim.getMonth(), fim.getDate() - 28);
+  const lista = corridasDe(D).filter((a) => a.z && a.data >= ini && a.data < fim);
+  const z = [0, 0, 0, 0, 0];
+  for (const a of lista) a.z.forEach((s, i) => (z[Math.min(4, i)] += s));
+  const total = z.reduce((a, b) => a + b, 0);
+  return { z, total, n: lista.length };
+}
+function figOitentaVinte(D, op) {
+  const Z = zonasDoMes(D);
+  const leve = ((Z.z[0] + Z.z[1]) / Z.total) * 100;
+  const c = novaTela(1000);
+  const p = pincel(c, op);
+  p.grade();
+  p.texto("80/20", M - 4, 200, { tam: 190, peso: 700 });
+  p.texto(MAIUSC(t("Corridas dos últimos 28 dias")), M, 256, { tam: 30, peso: 600, espaco: 1.5, alpha: 0.85 });
+  p.texto(MAIUSC(t("Até {data}", { data: dataLonga(D.data) })), LARGURA - M, 256, { tam: 30, peso: 600, espaco: 1.5, alpha: 0.85, alinhar: "right" });
+  p.texto(pctTxt(leve), M, 420, { tam: 140, peso: 700, cor: p.acento });
+  p.texto(MAIUSC(t("Leve (Z1 e Z2)")), M, 470, { tam: 30, peso: 600, espaco: 1.5 });
+  p.texto(pctTxt(100 - leve), LARGURA - M, 420, { tam: 140, peso: 700, alinhar: "right" });
+  p.texto(MAIUSC(t("Forte (Z3 a Z5)")), LARGURA - M, 470, { tam: 30, peso: 600, espaco: 1.5, alinhar: "right" });
+  // a barra com a marca dos 80%
+  const bx = M, by = 566, bw = LARGURA - 2 * M, bh = 56;
+  let x = bx;
+  Z.z.forEach((s, i) => {
+    const w = (s / Z.total) * bw;
+    if (w <= 0) return;
+    p.caixa(x, by, w, bh, { larg: 0, preencher: i < 2 ? p.acento : BRANCO, alphaFundo: [0.55, 1, 0.5, 0.75, 1][i] });
+    x += w;
+  });
+  const x80 = bx + bw * 0.8;
+  p.linha([[x80, by - 22], [x80, by + bh + 22]], { larg: 4, cor: VERMELHO });
+  p.texto("80%", x80, by - 32, { tam: 28, peso: 700, alinhar: "center", cor: BRANCO });
+  const nomes = ZONAS_NOMES();
+  Z.z.forEach((s, i) => {
+    const y = 716 + i * 52;
+    p.texto(`Z${i + 1}`, M, y, { tam: 34, peso: 700, cor: i < 2 ? p.acento : BRANCO });
+    p.texto(MAIUSC(nomes[i] || ""), M + 70, y, { tam: 30, peso: 500, alpha: 0.8 });
+    p.texto(relogio(s), LARGURA - M - 130, y, { tam: 34, peso: 600, alinhar: "right" });
+    p.texto(pctTxt((s / Z.total) * 100), LARGURA - M, y, { tam: 34, peso: 700, alinhar: "right", alpha: 0.85 });
+  });
+  p.texto(MAIUSC(plural(Z.n, "{n} corrida com FC", "{n} corridas com FC")), M, 975, { tam: 26, peso: 500, alpha: 0.6, espaco: 1 });
+  return c;
+}
+
+// 4. Base aeróbica: o desacoplamento do treino, primeira contra segunda metade
+function figBase(D, op) {
+  const d = desacoplamento(serieDe(D));
+  const c = novaTela(1000);
+  const p = pincel(c, op);
+  p.grade();
+  cabecalho(p, D, 80);
+  p.texto(MAIUSC(t("Base aeróbica")), M, 180, { tam: 72, peso: 700 });
+  const v = Math.abs(d.pct) < 0.05 ? 0 : d.pct;
+  const w = p.texto(num(v, 1), M - 4, 400, { tam: 220, peso: 700, cor: p.acento });
+  p.texto("%", M + w + 6, 400, { tam: 96, peso: 700, cor: p.acento });
+  p.texto(MAIUSC(t("Desacoplamento ritmo/FC")), M, 452, { tam: 32, peso: 600, espaco: 1.5 });
+  const veredito = v < 0 ? t("Segunda metade mais eficiente") : v < 5 ? t("Base firme: abaixo de 5%") : v < 8 ? t("Base em construção") : t("A FC subiu para o mesmo ritmo");
+  p.texto(MAIUSC(veredito), M, 506, { tam: 34, peso: 700, cor: p.acento, max: LARGURA - 2 * M });
+  // as duas metades
+  const col = (x, titulo, vel, hr, alinhar) => {
+    p.texto(MAIUSC(titulo), x, 620, { tam: 30, peso: 600, alpha: 0.8, espaco: 1.5, alinhar });
+    p.texto(ritmoTxt(ritmoDe(1000, 1000 / vel)), x, 700, { tam: 64, peso: 700, alinhar });
+    p.texto(`${num(hr)} BPM`, x, 768, { tam: 52, peso: 600, alinhar, alpha: 0.9 });
+  };
+  col(M, t("1ª metade"), d.v1, d.hr1, "left");
+  col(LARGURA - M, t("2ª metade"), d.v2, d.hr2, "right");
+  p.seta(430, 690, 650);
+  // a régua de 0 a 10%, com a referência dos 5%
+  const rx = M, ry = 870, rw = LARGURA - 2 * M;
+  p.caixa(rx, ry, rw, 14, { larg: 0, preencher: BRANCO, alphaFundo: 0.25 });
+  const pos = Math.max(0, Math.min(10, v)) / 10;
+  p.caixa(rx, ry, rw * pos, 14, { larg: 0, preencher: p.acento, alphaFundo: 1 });
+  p.linha([[rx + rw / 2, ry - 14], [rx + rw / 2, ry + 28]], { larg: 3, cor: VERMELHO });
+  p.texto("0%", rx, ry + 60, { tam: 26, peso: 500, alpha: 0.7 });
+  p.texto("5%", rx + rw / 2, ry + 60, { tam: 26, peso: 600, alinhar: "center" });
+  p.texto("10%", rx + rw, ry + 60, { tam: 26, peso: 500, alpha: 0.7, alinhar: "right" });
+  return c;
+}
+
+// 5. Ranking pessoal: a posição do treino entre as corridas de distância parecida
+function figRanking(D, op) {
+  const pos = entreParecidas(D.a, corridasDe(D));
+  const lo = D.a.m * 0.85, hi = D.a.m * 1.15;
+  const lista = corridasDe(D).filter((x) => !x.ma && x.m >= lo && x.m <= hi && x.s > 0).sort((x, y) => x.s / x.m - y.s / y.m);
+  const c = novaTela(1160);
+  const p = pincel(c, op);
+  p.grade();
+  cabecalho(p, D, 80);
+  const w = p.texto(emIngles ? `#${pos.posRitmo}` : `${pos.posRitmo}`, M - 6, 330, { tam: 260, peso: 700, cor: p.acento, max: 340 });
+  if (!emIngles) p.texto("º", M + w, 230, { tam: 110, peso: 700, cor: p.acento });
+  const frase = t("Ritmo mais rápido entre {n} corridas de {de} a {ate} km", { n: pos.total, de: pos.de, ate: pos.ate });
+  quebrar(p, MAIUSC(frase), LARGURA - 400 - M, 44, 1).slice(0, 3).forEach((l, i) => p.texto(l, 400, 180 + i * 54, { tam: 44, peso: 700, max: LARGURA - 400 - M }));
+  const mostrar = lista.slice(0, 6);
+  if (!mostrar.some((x) => x.id === D.a.id)) mostrar.splice(5, 1, D.a);
+  mostrar.forEach((x, i) => {
+    const y = 470 + i * 104;
+    const eu = x.id === D.a.id;
+    const n = lista.findIndex((z) => z.id === x.id) + 1;
+    if (eu) p.caixa(M - 12, y - 66, LARGURA - 2 * M + 24, 96, { larg: 2.5, cor: p.acento, alpha: 1 });
+    p.texto(ordem(n), M + 8, y, { tam: 48, peso: 700, cor: eu ? p.acento : BRANCO });
+    p.texto(MAIUSC(dataLonga(x.data)), M + 120, y - 6, { tam: 32, peso: 600, alpha: eu ? 1 : 0.85 });
+    p.texto(distTxt(x.m, 1), M + 120, y + 22, { tam: 24, peso: 500, alpha: 0.65 });
+    p.texto(ritmoTxt(ritmoDe(x.m, x.s)), LARGURA - M - 8, y, { tam: 46, peso: 700, alinhar: "right", cor: eu ? p.acento : BRANCO });
+  });
+  if (pos.posFc) p.texto(MAIUSC(t("{n}ª FC média mais baixa entre {total}", { n: pos.posFc, total: pos.totalFc })), M, 1120, { tam: 28, peso: 600, alpha: 0.8, espaco: 1 });
+  return c;
+}
+
+// 6. Forma e fadiga: as duas linhas da carga nos 120 dias até o treino
+function figForma(D, op) {
+  const todos = formaFadiga(corridasDe(D), D.data);
+  const dias = todos.slice(-120);
+  const hoje = dias.at(-1);
+  const c = novaTela(1040);
+  const p = pincel(c, op);
+  p.grade();
+  cabecalho(p, D, 80);
+  p.texto(MAIUSC(t("Forma e fadiga")), M, 180, { tam: 72, peso: 700 });
+  const bloco = (x, rot, valor, cor, alinhar) => {
+    p.texto(MAIUSC(rot), x, 260, { tam: 28, peso: 600, alpha: 0.8, espaco: 1.5, alinhar });
+    p.texto(valor, x, 360, { tam: 104, peso: 700, cor, alinhar });
+  };
+  bloco(M, t("Forma"), num(hoje.forma), p.acento, "left");
+  bloco(LARGURA / 2, t("Fadiga"), num(hoje.fadiga), BRANCO, "center");
+  bloco(LARGURA - M, t("Equilíbrio"), `${sinal(Math.round(hoje.equilibrio))}${num(Math.abs(hoje.equilibrio))}`, BRANCO, "right");
+  const r = { x: M, y: 430, w: LARGURA - 2 * M, h: 440 };
+  const maior = Math.max(10, ...dias.map((x) => Math.max(x.forma, x.fadiga))) * 1.1;
+  const X = (i) => r.x + (i / (dias.length - 1)) * r.w;
+  const Y = (v) => r.y + r.h - (v / maior) * r.h;
+  p.linha([[r.x, r.y + r.h], [r.x + r.w, r.y + r.h]], { larg: 2, alpha: 0.5, comSombra: false });
+  const forma = dias.map((x, i) => [X(i), Y(x.forma)]);
+  p.area(forma, r.y + r.h, { cor: p.acento, alpha: 0.35 });
+  p.linha(dias.map((x, i) => [X(i), Y(x.fadiga)]), { larg: 3, alpha: 0.9 });
+  p.linha(forma, { cor: p.acento, larg: 6 });
+  p.bola(...forma.at(-1), 10);
+  // os meses embaixo
+  dias.forEach((x, i) => {
+    if (x.data.getDate() !== 1) return;
+    p.linha([[X(i), r.y + r.h], [X(i), r.y + r.h + 14]], { larg: 2, alpha: 0.6, comSombra: false });
+    p.texto(MAIUSC(MESES_CURTOS[x.data.getMonth()]), X(i) + 8, r.y + r.h + 44, { tam: 26, peso: 600, alpha: 0.8 });
+  });
+  p.texto(MAIUSC(t("Forma: carga dos últimos 42 dias. Fadiga: dos últimos 7.")), M, 960, { tam: 26, peso: 500, alpha: 0.7, max: LARGURA - 2 * M });
+  p.texto(MAIUSC(t("Pelo esforço relativo do Strava, só corridas")), M, 1000, { tam: 26, peso: 500, alpha: 0.55, max: LARGURA - 2 * M });
+  return c;
+}
+
+// 7. Tiros: cada repetição do intervalado, pelas voltas do relógio
+function nomeDosTiros(tiros) {
+  const ds = tiros.map((x) => x.m).sort((a, b) => a - b);
+  const mediana = ds[Math.floor(ds.length / 2)];
+  const ts = tiros.map((x) => x.se || x.s).sort((a, b) => a - b);
+  // todos com o mesmo tempo (±3 s): os tiros eram por tempo
+  if (ts.at(-1) - ts[0] <= 6 && ds.at(-1) - ds[0] > 60) return `${tiros.length} × ${relogio(ts[Math.floor(ts.length / 2)])}`;
+  const m = mediana >= 950 ? `${num(Math.round(mediana / 100) / 10, mediana % 1000 > 50 && mediana % 1000 < 950 ? 1 : 0)} KM` : `${num(Math.round(mediana / 50) * 50)} M`;
+  return `${tiros.length} × ${m}`;
+}
+function figTiros(D, op) {
+  const v = voltasUteis(D.a);
+  const tiros = v.filter((x) => x.tiro);
+  const linhas = Math.min(tiros.length, 12);
+  const c = novaTela(470 + linhas * 74);
+  const p = pincel(c, op);
+  p.grade();
+  cabecalho(p, D, 80);
+  p.texto(nomeDosTiros(tiros), M - 4, 230, { tam: 150, peso: 700, max: LARGURA - 2 * M });
+  const media = tiros.reduce((a, x) => a + x.s, 0) / tiros.reduce((a, x) => a + x.m / 1000, 0);
+  const rapido = Math.min(...tiros.map((x) => x.ritmo));
+  listaDeNumeros(p, [[t("Média dos tiros"), ritmoKm(media), true], [t("Mais rápido"), ritmoKm(rapido)]], M, 300, { passo: 46, tam: 32 });
+  const rx = 470, rw = 300;
+  const lentos = Math.max(...tiros.map((x) => x.ritmo));
+  tiros.slice(0, linhas).forEach((x, i) => {
+    const y = 440 + i * 74;
+    p.texto(`${i + 1}`, M, y, { tam: 40, peso: 700, cor: p.acento });
+    p.texto(x.m < 1000 ? `${num(x.m)} M` : distTxt(x.m), M + 70, y, { tam: 34, peso: 600 });
+    p.texto(relogio(x.se || x.s), M + 260, y, { tam: 34, peso: 600, alpha: 0.85 });
+    // barra: maior = mais rápido
+    const f = lentos > rapido ? 0.35 + 0.65 * ((lentos - x.ritmo) / (lentos - rapido)) : 1;
+    p.caixa(rx, y - 26, rw, 22, { larg: 0, preencher: BRANCO, alphaFundo: 0.12 });
+    p.caixa(rx, y - 26, rw * f, 22, { larg: 0, preencher: x.ritmo === rapido ? BRANCO : p.acento, alphaFundo: 1 });
+    p.texto(ritmoKm(x.ritmo), LARGURA - M - (x.hr ? 120 : 0), y, { tam: 34, peso: 700, alinhar: "right" });
+    if (x.hr) p.texto(`${x.hr}`, LARGURA - M, y, { tam: 34, peso: 600, alinhar: "right", alpha: 0.75 });
+  });
+  if (tiros.some((x) => x.hr)) p.texto("BPM", LARGURA - M, 384, { tam: 24, peso: 600, alpha: 0.6, alinhar: "right" });
+  return c;
+}
+
+// 8. Ritmo no plano: o ritmo de cada km e o mesmo esforço sem as subidas, com a altimetria embaixo
+function figGap(D, op) {
+  const g = ritmoAjustado(serieDe(D));
+  const c = novaTela(1080);
+  const p = pincel(c, op);
+  p.grade();
+  cabecalho(p, D, 80);
+  p.texto(MAIUSC(t("Ritmo no plano")), M, 180, { tam: 72, peso: 700 });
+  const w = p.texto(relogio(g.ajustado), M - 4, 340, { tam: 160, peso: 700, cor: p.acento });
+  p.texto(`/${U()}`, M + w + 8, 340, { tam: 56, peso: 600, cor: p.acento });
+  p.texto(MAIUSC(t("Ritmo ajustado à subida")), M, 392, { tam: 30, peso: 600, espaco: 1.5 });
+  p.texto(ritmoKm(g.ritmo), LARGURA - M, 300, { tam: 64, peso: 700, alinhar: "right" });
+  p.texto(MAIUSC(t("Ritmo real")), LARGURA - M, 344, { tam: 28, peso: 600, alinhar: "right", alpha: 0.75, espaco: 1.5 });
+  const kms = g.kms;
+  const r = { x: M + 70, y: 460, w: LARGURA - 2 * M - 70, h: 340 };
+  const vals = kms.flatMap((k) => [k.ritmo, k.ajustado]);
+  // um km com parada não pode achatar o resto: a escala vai até 75 s acima da mediana, e o que passa fica na borda
+  const med = [...vals].sort((a, b) => a - b)[Math.floor(vals.length / 2)];
+  const lo = Math.min(...vals) - 8, hi = Math.min(Math.max(...vals), med + 75) + 8;
+  const X = (i) => r.x + (kms.length === 1 ? r.w / 2 : (i / (kms.length - 1)) * r.w);
+  const Y = (v) => r.y + ((Math.min(v, hi) - lo) / (hi - lo)) * r.h; // mais rápido em cima
+  [lo + 8, (lo + hi) / 2, hi - 8].forEach((v) => p.texto(relogio(v), r.x - 16, Y(v) + 10, { tam: 24, peso: 500, alpha: 0.7, alinhar: "right" }));
+  p.linha(kms.map((k, i) => [X(i), Y(k.ritmo)]), { larg: 3, alpha: 0.85 });
+  p.linha(kms.map((k, i) => [X(i), Y(k.ajustado)]), { cor: p.acento, larg: 6 });
+  kms.forEach((k, i) => { if (kms.length <= 25 || i % 2 === 0) p.texto(`${k.km}`, X(i), r.y + r.h + 40, { tam: 24, peso: 500, alpha: 0.7, alinhar: "center" }); });
+  p.texto("KM", r.x - 16, r.y + r.h + 40, { tam: 24, peso: 500, alpha: 0.7, alinhar: "right" });
+  if (serieDe(D)?.alt?.some((v) => v != null)) perfilFino(p, D, { x: r.x, y: 960, w: r.w, h: 70 }, "max");
+  return c;
+}
+
+// 9. Mesmo percurso: o treino contra a última vez no mesmo caminho, km a km
+function figMesmaRota(D, op) {
+  const A = D.mesma.anterior;
+  const hoje = parciais(D).filter((x) => x.inteira);
+  const antes = (D.mesma.parciais || []).filter((x) => x.m >= 950 && x.s);
+  const n = Math.min(hoje.length, antes.length, 22);
+  const c = novaTela(560 + n * 52);
+  const p = pincel(c, op);
+  p.grade();
+  cabecalho(p, D, 80);
+  p.texto(MAIUSC(t("Mesmo percurso")), M, 176, { tam: 64, peso: 700 });
+  const dif = D.a.s - A.s * (D.a.m / A.m);
+  const w = p.texto(relogioSinal(dif), M - 4, 330, { tam: 150, peso: 700, cor: dif <= 0 ? p.acento : BRANCO });
+  p.texto(MAIUSC(dif <= 0 ? t("Mais rápido") : t("Mais lento")), M + w + 24, 270, { tam: 34, peso: 700 });
+  p.texto(MAIUSC(t("que em {data}", { data: dataLonga(A.data) })), M + w + 24, 314, { tam: 30, peso: 500, alpha: 0.8 });
+  listaDeNumeros(p, [[t("Hoje"), `${relogio(D.a.s)}  ·  ${ritmoTxt(ritmoDe(D.a.m, D.a.s))}`, true], [dataCurta(A.data), `${relogio(A.s)}  ·  ${ritmoTxt(ritmoDe(A.m, A.s))}`]], M, 400, { passo: 46, tam: 32 });
+  // km a km: barra para a esquerda (laranja) quando hoje foi mais rápido
+  const meio = LARGURA / 2 + 60;
+  const difs = Array.from({ length: n }, (_, i) => hoje[i].s - antes[i].s);
+  const escala = Math.max(5, ...difs.map(Math.abs));
+  p.linha([[meio, 500], [meio, 520 + n * 52]], { larg: 2, alpha: 0.6, comSombra: false });
+  difs.forEach((d, i) => {
+    const y = 540 + i * 52;
+    p.texto(`KM ${i + 1}`, M, y + 2, { tam: 28, peso: 600, alpha: 0.85 });
+    const bw = (Math.abs(d) / escala) * 300;
+    if (bw > 0) p.caixa(d < 0 ? meio - bw : meio, y - 22, Math.max(3, bw), 26, { larg: 0, preencher: d < 0 ? p.acento : BRANCO, alphaFundo: d < 0 ? 1 : 0.7 });
+    p.texto(Math.abs(d) < 1 ? "=" : `${d < 0 ? "−" : "+"}${num(Math.abs(Math.round(d)))} S`, d < 0 ? meio + 16 : meio - 16, y + 2, { tam: 26, peso: 700, alinhar: d < 0 ? "left" : "right" });
+  });
+  if (D.mesma.vezes > 1) p.texto(MAIUSC(t("{n}ª vez neste percurso", { n: D.mesma.vezes + 1 })), M, 560 + n * 52 - 20, { tam: 26, peso: 500, alpha: 0.6, espaco: 1 });
+  return c;
+}
+
+// quando cada figura nova pode ser feita
+const temSerieFc = (D) => serieDe(D)?.hr?.filter(Boolean).length > 10;
+const FIGURAS_LEITURA = {
+  // as que só aparecem quando o treino tem o que contar
+  contexto: [
+    { id: "tiros", nome: () => t("Tiros"), pronta: (D) => D.a.tp === "intervalado" && (voltasUteis(D.a) || []).filter((x) => x.tiro).length >= 3, desenhar: figTiros },
+    { id: "mesmarota", nome: () => t("Mesmo percurso"), pronta: (D) => !!D.mesma?.anterior && (D.mesma.parciais || []).filter((x) => x.m >= 950).length >= 2 && parciais(D).filter((x) => x.inteira).length >= 2, desenhar: figMesmaRota },
+    { id: "base", nome: () => t("Base aeróbica"), pronta: (D) => D.a.tp !== "intervalado" && D.a.s >= 40 * 60 && temSerieFc(D) && !!desacoplamento(serieDe(D)), desenhar: figBase },
+    { id: "ranking", nome: () => t("Ranking pessoal"), pronta: (D) => { const r = entreParecidas(D.a, corridasDe(D)); return !!r && D.a.tp !== "intervalado" && r.total >= 8 && r.posRitmo <= 5; }, desenhar: figRanking },
+    { id: "gap", nome: () => t("Ritmo no plano"), pronta: (D) => { const g = ritmoAjustado(serieDe(D)); return !!g && D.a.m >= 3000 && g.kms.length >= 3 && ((D.a.el || 0) >= 50 || Math.abs(g.ritmo - g.ajustado) >= 4); }, desenhar: figGap },
+  ],
+  // as que valem para qualquer corrida
+  sempre: [
+    { id: "semana", nome: () => t("Semana"), pronta: (D) => ["corrida", "caminhada"].includes(grupoDe(D.a.t)) && D.atividades.length > 0, desenhar: figSemana },
+    { id: "hojefaria", nome: () => t("Hoje eu faria"), pronta: (D) => grupoDe(D.a.t) === "corrida" && !!vdotDoTreino(D), desenhar: figHojeFaria },
+    { id: "oitentavinte", nome: () => "80/20", pronta: (D) => { if (grupoDe(D.a.t) !== "corrida") return false; const z = zonasDoMes(D); return z.n >= 3 && z.total >= 2 * 3600; }, desenhar: figOitentaVinte },
+    { id: "forma", nome: () => t("Forma e fadiga"), pronta: (D) => grupoDe(D.a.t) === "corrida" && corridasDe(D).length >= 20, desenhar: figForma },
+  ],
+};
+
 export const FIGURAS = [
   { id: "recorde", nome: () => t("Recorde pessoal"), pronta: (D) => recordesDoTreino(D).length > 0, desenhar: figRecorde },
   { id: "finalhundred", nome: () => "The Final Hundred", pronta: prontaFh, desenhar: figFinalHundred },
@@ -1999,6 +2392,9 @@ export const FIGURAS = [
   { id: "splits", nome: () => t("Splits por km"), pronta: (D) => parciais(D).filter((x) => x.inteira).length >= 2, desenhar: figSplits },
   { id: "melhorkm", nome: () => t("Melhor km"), pronta: (D) => parciais(D).filter((x) => x.inteira).length >= 2, desenhar: figMelhorKm },
 ];
+// as figuras de leitura: as que dependem do treino logo depois do resumo, as que valem sempre no fim
+FIGURAS.splice(FIGURAS.findIndex((f) => f.id === "resumo") + 1, 0, ...FIGURAS_LEITURA.contexto);
+FIGURAS.push(...FIGURAS_LEITURA.sempre);
 
 // o PNG da figura (para baixar, copiar ou compartilhar)
 let logoDopa = null;

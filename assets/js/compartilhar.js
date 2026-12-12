@@ -13,6 +13,7 @@
 import { $, $$, buscarJSON, esc, GRUPOS, t } from "./comum.js";
 import { carregarFonte, CORES, dadosDoTreino, edicaoAnterior, FIGURAS, jpgDe, LARGURA, limparNome, MAIUSC, NOMES_CORES, nivelDaSombra, pincel, pngDe } from "./figuras.js";
 import { dadosDoPeriodo, MODELOS, periodosDisponiveis, pintarFundoCafe } from "./resumos.js";
+import { mesmaRota } from "./analise.js";
 
 // os níveis de sombra; "auto" escolhe pela foto (a mais clara pede mais)
 const NIVEIS = ["nenhuma", "suave", "contorno", "faixa", "auto"];
@@ -582,12 +583,28 @@ export async function abrirCompartilhar({ T, S, P: perfil, atividades }) {
   dialogo.showModal();
   if (!D) {
     galeria.innerHTML = `<p class="vazio">${esc(t("Desenhando..."))}</p>`;
-    const [evolucao] = await Promise.all([buscarJSON("data/evolucao.json", true), carregarFonte()]);
-    const ant = edicaoAnterior(T, T.data, atividades.filter((a) => a.grupo === "corrida"));
+    const corridas = atividades.filter((a) => a.grupo === "corrida");
+    const [evolucao, , mesma] = await Promise.all([buscarJSON("data/evolucao.json", true), carregarFonte(), mesmoPercurso(T, corridas)]);
+    const ant = edicaoAnterior(T, T.data, corridas);
     const arqAnt = ant ? await buscarJSON(`data/atividades/${ant.id}.json`, true) : null;
     D = dadosDoTreino({ T, S, P: perfil, atividades, evolucao, anterior: ant ? { ...ant, cad: arqAnt?.cad } : null });
+    D.mesma = mesma;
   }
   desenhar();
+}
+
+// A última vez no mesmo percurso, com as parciais dela (para a figura "Mesmo percurso"); null quando não há.
+async function mesmoPercurso(T, corridas) {
+  if (T.grupo !== "corrida" || !T.rota) return null;
+  try {
+    const rotas = new Map((await buscarJSON("data/rotas.json", true)) || []);
+    const m = mesmaRota(T, corridas, rotas);
+    if (!m) return null;
+    const arq = await buscarJSON(`data/atividades/${m.anterior.id}.json`, true);
+    return { ...m, parciais: arq?.parciais || [] };
+  } catch {
+    return null;
+  }
 }
 
 // Os resumos do mês e do ano. `ano` e `mes` (0 a 11, ou null para o ano todo) são o período que
