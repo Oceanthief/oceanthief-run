@@ -72,7 +72,7 @@ jobs:
       - name: Montar a pasta do site
         run: |
           mkdir _site
-          cp -r index.html atividade.html plano.html provas.html evolucao.html pontos.html final-hundred.html conquistas.html 404.html assets config _site/
+          cp -r index.html atividade.html plano.html provas.html evolucao.html pontos.html final-hundred.html conquistas.html visitas.html 404.html assets config _site/
           mkdir _site/data
           cp -r data/site.json data/rotas.json data/evolucao.json data/pontos.json data/atividades _site/data/
           # a página Saúde só vai ao ar quando existe o arquivo cifrado (o original fica no computador, em data/local)

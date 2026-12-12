@@ -646,10 +646,38 @@ export function montarTopo({ nome, secoes = [], pagina = "", plano = false, saud
 // a marca do Strava (Simple Icons, domínio público)
 const LOGO_STRAVA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/></svg>`;
 
-// contador de visitas sem cookies (GoatCounter); só liga com "goatcounter" no perfil.json
-function contarVisitas(codigo) {
+// O endereço que o GoatCounter guarda para a página: só o caminho, sem ?lang, ?utm_… e os modos de
+// teste (a origem do ?utm_ ele lê à parte, em "Campaigns"). O treino conta sempre como t/<id>.html,
+// venha a pessoa da página de prévia ou de atividade.html?id=. A página de visitas não conta (null).
+export function caminhoContado(loc = location) {
+  let p = loc.pathname.replace(/index\.html$/, "");
+  if (/\/visitas\.html$/.test(p)) return null;
+  const id = new URLSearchParams(loc.search).get("id");
+  if (/\/atividade\.html$/.test(p) && /^\d+$/.test(id || "")) p = p.replace(/atividade\.html$/, `t/${id}.html`);
+  return p || "/";
+}
+
+// Conta um clique como evento no GoatCounter (sem cookies; só no site publicado). `nome` é o evento
+// ("seguir-strava"), `detalhe` o que diferencia (a página, a figura).
+export function contarEvento(nome, detalhe = "") {
+  try {
+    window.goatcounter?.count?.({ path: detalhe ? `${nome}/${detalhe}` : nome, title: nome, event: true });
+  } catch {}
+}
+
+// a página em que a pessoa está, para os eventos: "inicio", "provas", "treino"...
+export function paginaAtual(loc = location) {
+  const p = caminhoContado(loc) ?? loc.pathname;
+  if (/\/t\/\d+\.html$/.test(p) || /atividade\.html$/.test(p)) return "treino";
+  return p.split("/").pop().replace(/\.html$/, "") || "inicio";
+}
+
+// contador de visitas sem cookies (GoatCounter); só liga com "goatcounter" no perfil.json. O total no
+// rodapé só aparece a partir de "visitas_a_partir_de" (1.000 se faltar): um número pequeno diz pouco.
+function contarVisitas(codigo, minimo = 1000) {
   if (!/^[a-z0-9-]+$/.test(codigo || "") || /^(localhost|127\.)/.test(location.hostname)) return;
   const base = `https://${codigo}.goatcounter.com`;
+  window.goatcounter = { ...(window.goatcounter || {}), path: () => caminhoContado() };
   const s = document.createElement("script");
   s.async = true;
   s.src = "https://gc.zgo.at/count.js";
@@ -660,7 +688,7 @@ function contarVisitas(codigo) {
     .then((d) => {
       const n = Number(String(d?.count ?? "").replace(/\D/g, ""));
       const el = $("#visitas");
-      if (el && n) {
+      if (el && n && n >= minimo) {
         el.textContent = plural(n, "{n} visita", "{n} visitas");
         el.hidden = false;
       }
@@ -685,7 +713,8 @@ export function montarRodape(site, perfil) {
         <p>${t("Mapas ©")} <a href="https://www.openstreetmap.org/copyright">${t("colaboradores do OpenStreetMap")}</a>. ${t("Clima:")} <a href="https://open-meteo.com">Open-Meteo</a>.${links.instagram ? ` <a href="${esc(links.instagram)}">Instagram</a>.` : ""}</p>
       </div>
     </div>`;
-  contarVisitas(perfil?.goatcounter);
+  $(".rodape .seguir-strava")?.addEventListener("click", () => contarEvento("seguir-strava", paginaAtual()));
+  contarVisitas(perfil?.goatcounter, perfil?.visitas_a_partir_de ?? 1000);
 }
 
 // relógio da próxima prova

@@ -10,7 +10,7 @@
 // de créditos (o relógio Garmin, que a Garmin pede, e o endereço do site, se escolhido), o formato do
 // Instagram (story 9:16, feed 3:4 ou 4:5, quadrado) e, com uma foto escolhida, a foto de fundo. Sem foto
 // de fundo, sai PNG transparente; com ela, JPG pronto para o story.
-import { $, $$, buscarJSON, esc, GRUPOS, t } from "./comum.js";
+import { $, $$, buscarJSON, contarEvento, esc, GRUPOS, t } from "./comum.js";
 import { carregarFonte, CORES, dadosDoTreino, edicaoAnterior, FIGURAS, jpgDe, LARGURA, limparNome, MAIUSC, NOMES_CORES, nivelDaSombra, pincel, pngDe } from "./figuras.js";
 import { dadosDoPeriodo, MODELOS, periodosDisponiveis, pintarFundoCafe } from "./resumos.js";
 import { mesmaRota } from "./analise.js";
@@ -564,14 +564,6 @@ async function comoPng(blob) {
   const c = tela(img.width, img.height);
   c.getContext("2d").drawImage(img, 0, 0);
   return pngDe(c);
-}
-
-// Conta no GoatCounter o que as pessoas fazem com as figuras (sem cookies; só no site publicado, onde
-// o contador existe). `nome` é o evento ("figura-baixar"), `detalhe` a figura.
-export function contarEvento(nome, detalhe = "") {
-  try {
-    window.goatcounter?.count?.({ path: detalhe ? `${nome}/${detalhe}` : nome, title: nome, event: true });
-  } catch {}
 }
 
 // `T`: o treino (já com .data); `S`, `P`: site.json e perfil.json; `atividades`: a lista do site, preparada

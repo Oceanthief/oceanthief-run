@@ -107,6 +107,7 @@
   "conquistas": [],
   "meta_anual_km": { "2026": 1200, "2027": 1500 },
   "goatcounter": "oceanthief",
+  "visitas_a_partir_de": 1000,
   "saude": true,
   "final_hundred": {
     "numero": "083",
