@@ -4760,3 +4760,193 @@ a.mais {
   font-size: 0.8125rem;
   letter-spacing: 0.02em;
 }
+
+/* ================================================== Evolução: treino
+   Tempos equivalentes e ritmos (VDOT), forma e fadiga, intensidade, longões e calor (evolucao-treino.js). */
+.tabela-equivalencia {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela-equivalencia th,
+.tabela-equivalencia td {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--linha);
+  text-align: right;
+  font-size: 0.9375rem;
+}
+
+.tabela-equivalencia th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--texto-2);
+}
+
+.tabela-equivalencia td:last-child {
+  padding-left: 1rem;
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+}
+
+.tabela-equivalencia tr.base th,
+.tabela-equivalencia tr.base td:nth-child(2) {
+  color: var(--destaque-tx);
+  font-weight: 800;
+}
+
+.lista-ritmos {
+  display: grid;
+  margin: 0;
+}
+
+.lista-ritmos > div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.lista-ritmos dt {
+  font-weight: 650;
+  color: var(--texto-2);
+  font-size: 0.9375rem;
+}
+
+.lista-ritmos dd {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+}
+
+.lista-ritmos b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.lista-ritmos span {
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.grafico .pt-disp.base {
+  stroke: var(--texto);
+  stroke-width: 2;
+}
+
+.carga-faixa .variacao.neutra {
+  color: var(--texto-3);
+  font-weight: 500;
+}
+
+@media (min-width: 900px) {
+  .carga-faixa {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.grafico .area-forma {
+  fill: color-mix(in srgb, var(--destaque) 16%, transparent);
+}
+
+.grafico .linha-fadiga {
+  fill: none;
+  stroke: var(--texto-2);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.grafico .barra.carga {
+  fill: color-mix(in srgb, var(--texto-3) 55%, transparent);
+}
+
+.grafico .linha-referencia {
+  stroke: var(--vermelho);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.grafico text.rotulo-referencia {
+  fill: var(--vermelho);
+  font-weight: 700;
+}
+
+.grafico rect.alvo-toque:hover {
+  fill: color-mix(in srgb, var(--texto) 6%, transparent);
+}
+
+.legenda-evolucao .leg-linha.fadiga {
+  height: 1.5px;
+  background: var(--texto-2);
+}
+
+.legenda-evolucao .leg-barra.carga {
+  background: color-mix(in srgb, var(--texto-3) 55%, transparent);
+}
+
+.legenda-evolucao .leg-linha.referencia {
+  background: repeating-linear-gradient(90deg, var(--vermelho) 0 5px, transparent 5px 9px);
+}
+
+.cartao-previsao.faixa strong small {
+  margin: 0 0.15em;
+  font-size: 0.7em;
+  color: var(--texto-3);
+}
+
+.cartao-calor {
+  display: grid;
+  gap: 1rem 2rem;
+  align-items: center;
+  padding: 1.35rem;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--painel);
+}
+
+.cartao-calor p {
+  margin: 0;
+  max-width: 68ch;
+  line-height: 1.55;
+}
+
+.cartao-calor .sub {
+  margin-top: 0.5rem;
+  color: var(--texto-3);
+  font-size: 0.8125rem;
+}
+
+.calor-numero {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.calor-numero b {
+  color: var(--destaque-tx);
+  font-size: clamp(2.4rem, 6vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+#g-longoes .barra.acima {
+  fill: color-mix(in srgb, var(--texto-3) 60%, transparent);
+}
+
+.calor-numero.incerto b {
+  color: var(--texto-2);
+}
+
+.calor-numero span {
+  color: var(--texto-2);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 720px) {
+  .cartao-calor {
+    grid-template-columns: auto 1fr;
+  }
+}

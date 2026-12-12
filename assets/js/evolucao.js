@@ -5,6 +5,8 @@ import {
   getUnidade, relogio, rotuloDist, t, distValor, inicioSemana,
 } from "./comum.js";
 import { DISTANCIAS, esforcosEm, previsoes, provaAlvo } from "./previsao.js";
+import { faixaDePrevisao, tempoEquivalente } from "./analise.js";
+import { desenharGraficosTreino, ligarTreino, prepararTreino, secaoCalor, secaoCarga, secaoIntensidade, secaoLongoes, secaoVdot } from "./evolucao-treino.js";
 
 let S, P, PL, A, E, CORRIDAS, porId;
 const estado = { distancia: "5K" };
@@ -20,6 +22,7 @@ async function iniciar() {
   A = S.atividades;
   CORRIDAS = A.filter((a) => a.grupo === "corrida").sort((x, y) => x.data - y.data);
   porId = new Map(A.map((a) => [a.id, a]));
+  prepararTreino({ E, corridas: CORRIDAS, porId });
   document.title = t("Evolução: {nome}", { nome: nomeSite(S, P) });
   montarTopo({ nome: nomeTopo(S, P), pagina: "evolucao", plano: PL?.semanas?.length > 0, saude: !!P.saude, final: !!P.final_hundred });
   montarRodape(S, P);
@@ -92,7 +95,17 @@ function desenhar() {
 
     ${previsao()}
 
+    ${secaoVdot()}
+
     ${anoContraAno()}
+
+    ${secaoCarga()}
+
+    ${secaoIntensidade()}
+
+    ${secaoLongoes()}
+
+    ${secaoCalor()}
 
     <section class="secao secao-pagina" id="meses">
       <div class="secao-cabeca"><h2>${t("Mês a mês")}</h2></div>
@@ -108,6 +121,7 @@ function desenhar() {
     estado.distancia = v;
     desenharMarcas();
   });
+  ligarTreino();
   desenharGraficos();
 }
 
@@ -115,6 +129,7 @@ function desenharGraficos() {
   desenharMarcas();
   desenharSemanas();
   desenharMeses();
+  desenharGraficosTreino();
 }
 
 // ------------------------------------------------------------- ano contra ano
@@ -312,12 +327,33 @@ function graficoMarcas(el, lista, r) {
 function previsao() {
   const { dist: distAlvo, nome: nomeAlvo, meta } = provaAlvo(P);
   const cartoes = [];
-  for (const { nome, melhor, previsto } of previsoes(E, CORRIDAS, porId, distAlvo)) {
-    let comparacao = "";
-    if (meta) {
-      const dif = Math.round(meta - previsto);
-      comparacao = Math.abs(dif) < 30 ? t("Na meta") : dif > 0 ? t("{d} abaixo da meta", { d: relogio(dif) }) : t("{d} acima da meta", { d: relogio(-dif) });
-    }
+  const lista = previsoes(E, CORRIDAS, porId, distAlvo);
+  const faixa = faixaDePrevisao(E, CORRIDAS, porId, distAlvo, lista);
+  const comparar = (previsto) => {
+    if (!meta) return "";
+    const dif = Math.round(meta - previsto);
+    return Math.abs(dif) < 30 ? t("Na meta") : dif > 0 ? t("{d} abaixo da meta", { d: relogio(dif) }) : t("{d} acima da meta", { d: relogio(-dif) });
+  };
+  // a faixa: do mais rápido ao mais lento entre as contas (Riegel por distância e o VDOT)
+  if (faixa && faixa.valores.length >= 2) {
+    cartoes.push(`<article class="cartao-previsao faixa">
+      <p>${t("Faixa provável")}</p>
+      <strong>${relogio(faixa.de)}<small>–</small>${relogio(faixa.ate)}</strong>
+      <span>${esc(t("{a} a {b}", { a: pace(distAlvo, faixa.de), b: pace(distAlvo, faixa.ate) }))}</span>
+    </article>`);
+  }
+  if (faixa?.base) {
+    const previsto = tempoEquivalente(faixa.base.vdot, distAlvo);
+    const comparacao = comparar(previsto);
+    cartoes.push(`<article class="cartao-previsao">
+      <p>${esc(t("Pelo VDOT {v}", { v: num(faixa.base.vdot, 1) }))}</p>
+      <strong>${relogio(previsto)}</strong>
+      <a href="${linkTreino(faixa.base.id)}">${esc(t("{d} em {tempo}", { d: nomeDist(faixa.base.nome).toLowerCase(), tempo: relogio(faixa.base.t) }))}</a>
+      ${comparacao ? `<span class="comparacao${meta && previsto <= meta ? " dentro" : ""}">${esc(comparacao)}</span>` : ""}
+    </article>`);
+  }
+  for (const { nome, melhor, previsto } of lista) {
+    const comparacao = comparar(previsto);
     cartoes.push(`<article class="cartao-previsao">
       <p>${esc(t("Pelo seu melhor {d}", { d: nomeDist(nome).toLowerCase() }))}</p>
       <strong>${relogio(previsto)}</strong>
@@ -329,7 +365,7 @@ function previsao() {
   return `<section class="secao secao-pagina" id="previsao">
     <div class="secao-cabeca"><h2>${esc(t("Previsão para a {prova}", { prova: nomeAlvo }))}</h2></div>
     <div class="previsoes">${cartoes.join("")}${meta ? `<article class="cartao-previsao meta"><p>${t("Meta")}</p><strong>${relogio(meta)}</strong><span>${esc(pace(distAlvo, meta))}</span></article>` : ""}</div>
-    <p class="nota-pagina">${t("Conta feita com a fórmula de Riegel, a partir do melhor tempo dos últimos 12 meses em cada distância. Para a maratona ela costuma ser otimista: vale como referência, não como promessa.")}</p>
+    <p class="nota-pagina">${t("Duas contas, a partir do melhor tempo dos últimos 12 meses: a fórmula de Riegel em cada distância e o VDOT de Jack Daniels. A faixa vai da previsão mais rápida à mais lenta. Para a maratona as duas costumam ser otimistas: valem como referência, não como promessa.")}</p>
   </section>`;
 }
 

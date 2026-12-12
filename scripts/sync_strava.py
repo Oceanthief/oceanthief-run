@@ -907,6 +907,37 @@ def tempos_da_serie(s: dict) -> list:
     return saida
 
 
+def desacoplamento(s: dict) -> float | None:
+    """Quanto a relação ritmo/FC piora da primeira para a segunda metade (em %), como em analise.js: os
+    10% iniciais ficam de fora (aquecimento), e os trechos parados também. Só treinos de 20 minutos ou mais."""
+    d, hr = s.get("d") or [], s.get("hr") or []
+    if not d or len(hr) != len(d) or not any(hr):
+        return None
+    tt = tempos_da_serie(s)
+    total = tt[-1] if tt else 0
+    if total < 20 * 60:
+        return None
+    ini = total * 0.1
+    meio = ini + (total - ini) / 2
+    m = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]  # distância, tempo, batimentos × tempo
+    for i in range(1, len(d)):
+        dt, dd = tt[i] - tt[i - 1], d[i] - d[i - 1]
+        if not hr[i] or dt <= 0 or dd / dt < 0.8:
+            continue
+        quando = (tt[i] + tt[i - 1]) / 2
+        if quando < ini:
+            continue
+        x = m[0 if quando < meio else 1]
+        x[0] += dd
+        x[1] += dt
+        x[2] += hr[i] * dt
+    if m[0][1] < 300 or m[1][1] < 300:
+        return None
+    # eficiência = velocidade ÷ FC = distância ÷ (batimentos × tempo)
+    ef1, ef2 = m[0][0] / m[0][2], m[1][0] / m[1][2]
+    return round((ef1 - ef2) / ef1 * 100, 1)
+
+
 def tempo_nas_zonas(s: dict, zonas: list[dict]) -> list | None:
     """Segundos em cada zona de FC, pela série do treino (as zonas do Strava: a última não tem teto)."""
     zonas = [z for z in zonas or [] if z.get("max") != 0]
@@ -1268,6 +1299,11 @@ def gerar_site() -> None:
             if z:
                 c["z"] = z
             c["tp"] = tipo_de_treino(a, bool(c.get("prova")), det.get("voltas") or [], z)
+            # o desacoplamento das corridas de 40 minutos ou mais (o gráfico dos longões na Evolução)
+            if serie and c["tp"] != "intervalado" and (a.get("moving_time") or 0) >= 40 * 60:
+                dc = desacoplamento(serie)
+                if dc is not None:
+                    c["dc"] = dc
         compactas.append(c)
 
         # vários trechos vão no mesmo texto, separados por espaço (que não existe no formato polyline)
