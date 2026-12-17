@@ -5493,12 +5493,20 @@ a.mais {
   font-weight: 650;
 }
 
-/* o "Sobre" curto: umas três linhas, desbotando no fim */
+/* o "Sobre" curto: a frase de abertura e o começo do texto, desbotando só nas últimas linhas
+   (o texto e o "Ler mais" ficam juntos em .sobre-corpo, na coluna da direita) */
 .texto-sobre.recolhido {
-  max-height: 9.5rem;
+  max-height: 15rem;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(#000 55%, transparent);
-  mask-image: linear-gradient(#000 55%, transparent);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 5rem), transparent calc(100% - 0.75rem));
+  mask-image: linear-gradient(#000 calc(100% - 5rem), transparent calc(100% - 0.75rem));
+}
+
+/* no computador, ao lado da ficha: o trecho visível vai até mais ou menos a altura dela */
+@media (min-width: 960px) {
+  .texto-sobre.recolhido {
+    max-height: 22rem;
+  }
 }
 
 .texto-sobre.recolhido .assinatura {
@@ -5506,8 +5514,7 @@ a.mais {
 }
 
 .sobre .ler-mais {
-  justify-self: start;
-  margin-top: 0.25rem;
+  margin-top: 0.5rem;
 }
 
 /* recentes: o esporte e o período, em duas fileiras de abas */
